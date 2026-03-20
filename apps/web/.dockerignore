@@ -1,0 +1,4 @@
+node_modules
+pocketbase/pb_public
+.env
+npm-debug.log
