@@ -5,7 +5,7 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 async function main() {
-  const passwordHash = await bcrypt.hash("password123", 10);
+  const passwordHash = await bcrypt.hash("1234567890", 10);
 
   await prisma.boardingLog.deleteMany();
   await prisma.payment.deleteMany();
@@ -47,7 +47,7 @@ async function main() {
   const admin = await prisma.user.create({
     data: {
       fullName: "System Admin",
-      phone: "0788000001",
+      phone: "0799393729",
       email: "admin@translink.rw",
       passwordHash,
       role: "ADMIN",
@@ -162,7 +162,7 @@ async function main() {
 
   console.log("Seed completed.");
   console.log("Demo users:");
-  console.log("admin: 0788000001 / password123");
+  console.log("admin: 0799393729 / 1234567890");
   console.log("agency: 0788000002 / password123");
   console.log("passenger: 0788000003 / password123");
   console.log("staff: 0788000004 / password123");
@@ -176,3 +176,4 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+
