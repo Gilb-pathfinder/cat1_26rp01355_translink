@@ -17,6 +17,28 @@ type RouteResult = {
   seatsAvailable: number;
 };
 
+const normalizeRouteResult = (value: unknown): RouteResult | null => {
+  if (!value || typeof value !== "object") return null;
+  const route = value as Partial<RouteResult>;
+  return {
+    id: typeof route.id === "string" ? route.id : "",
+    company: typeof route.company === "string" ? route.company : "",
+    origin: typeof route.origin === "string" ? route.origin : "",
+    destination: typeof route.destination === "string" ? route.destination : "",
+    departureAt: typeof route.departureAt === "string" ? route.departureAt : "",
+    arrivalAt: typeof route.arrivalAt === "string" ? route.arrivalAt : "",
+    price: typeof route.price === "number" ? route.price : 0,
+    seatsAvailable: typeof route.seatsAvailable === "number" ? route.seatsAvailable : 0
+  };
+};
+
+const normalizeRouteResults = (value: unknown): RouteResult[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map(normalizeRouteResult)
+    .filter((route): route is RouteResult => route !== null && route.id.length > 0);
+};
+
 const toTimeLabel = (value: string) =>
   new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -107,7 +129,7 @@ export default function RouteSearchPage() {
           date: travelDate || undefined
         }
       });
-      setResults(response.data);
+      setResults(normalizeRouteResults(response.data));
     } catch {
       setResults([]);
       setError("Failed to load routes. Please try again.");
@@ -121,7 +143,7 @@ export default function RouteSearchPage() {
       setIsLoadingFilters(true);
       try {
         const response = await api.get<RouteResult[]>("/public/routes");
-        setAllTrips(response.data);
+        setAllTrips(normalizeRouteResults(response.data));
       } catch {
         setAllTrips([]);
       } finally {
@@ -252,4 +274,5 @@ export default function RouteSearchPage() {
     </div>
   );
 }
+
 
