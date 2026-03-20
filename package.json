@@ -1,0 +1,21 @@
+{
+  "name": "translink-rwanda",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w @translink/server\" \"npm run dev -w @translink/web\"",
+    "dev:web": "npm run dev -w @translink/web",
+    "dev:server": "npm run dev -w @translink/server",
+    "build": "npm run build -w @translink/server && npm run build -w @translink/web",
+    "lint": "npm run lint -w @translink/server && npm run lint -w @translink/web"
+  },
+  "overrides": {
+    "jiti": "^2.4.2"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.1"
+  }
+}

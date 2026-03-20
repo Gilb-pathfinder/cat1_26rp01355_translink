@@ -1,0 +1,260 @@
+import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Bot, BrainCircuit, CheckCircle2, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { api } from "@/services/api";
+
+const today = new Date().toISOString().split("T")[0];
+
+type AgencyCard = {
+  id: string;
+  name: string;
+  slogan: string;
+  city: string;
+  phone: string;
+  website: string;
+  logo: string;
+  galleryImages: string[];
+};
+
+type LandingRoute = {
+  from: string;
+  to: string;
+  time: string;
+  price: string;
+  tripCount: number;
+};
+
+type LandingStats = {
+  approvedAgencyCount: number;
+  routeCount: number;
+  paidPassengerCount: number;
+};
+
+type LandingData = {
+  stats: LandingStats;
+  popularRoutes: LandingRoute[];
+  defaultSearch: { origin: string; destination: string } | null;
+};
+
+export default function LandingPage() {
+  const navigate = useNavigate();
+  const [landingData, setLandingData] = useState<LandingData | null>(null);
+  const travelDate = today;
+  const passengers = 1;
+  const [agencies, setAgencies] = useState<AgencyCard[]>([]);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [isLoadingLanding, setIsLoadingLanding] = useState(true);
+  const [isLoadingAgencies, setIsLoadingAgencies] = useState(true);
+
+  const popularRoutes = landingData?.popularRoutes ?? [];
+  const origin = landingData?.defaultSearch?.origin || popularRoutes[0]?.from || "";
+  const destination = landingData?.defaultSearch?.destination || popularRoutes[0]?.to || "";
+
+  const handleSearch = () => {
+    if (!origin || !destination) {
+      navigate("/routes");
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (origin) params.set("origin", origin);
+    if (destination) params.set("destination", destination);
+    if (travelDate) params.set("date", travelDate);
+    if (passengers > 0) params.set("passengers", String(passengers));
+    navigate(`/routes?${params.toString()}`);
+  };
+
+  const handleRouteSearch = (from: string, to: string) => {
+    const params = new URLSearchParams();
+    params.set("origin", from);
+    params.set("destination", to);
+    params.set("date", travelDate || today);
+    navigate(`/routes?${params.toString()}`);
+  };
+
+  useEffect(() => {
+    const sliderTimer = window.setInterval(() => {
+      setSlideIndex((prev) => prev + 1);
+    }, 2400);
+
+    return () => {
+      window.clearInterval(sliderTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const loadLanding = async () => {
+      setIsLoadingLanding(true);
+      try {
+        const response = await api.get<LandingData>("/public/landing");
+        setLandingData(response.data);
+      } catch {
+        setLandingData(null);
+      } finally {
+        setIsLoadingLanding(false);
+      }
+    };
+
+    const loadAgencies = async () => {
+      setIsLoadingAgencies(true);
+      try {
+        const response = await api.get<AgencyCard[]>("/public/agencies");
+        setAgencies(response.data);
+      } catch {
+        setAgencies([]);
+      } finally {
+        setIsLoadingAgencies(false);
+      }
+    };
+
+    void loadLanding();
+    void loadAgencies();
+  }, []);
+
+  return (
+    <div className="space-y-0 pb-0">
+      <section className="relative overflow-hidden border border-[#d4dfd7] min-[380px]:min-h-[360px] lg:min-h-[320px]">
+        <div
+          className="tl-hero-motion absolute inset-0"
+          style={{ backgroundImage: "linear-gradient(90deg, rgba(246,251,248,0.56) 0%, rgba(246,251,248,0.22) 42%, rgba(17,24,39,0.02) 100%), url('/images/bdbg.png')" }}
+        />
+        <div className="relative z-10 px-3 py-3.5 sm:px-4 sm:py-4 md:px-4 md:py-3.5">
+          <div className="flex min-h-[280px] flex-col justify-between gap-3 sm:min-h-[310px] md:min-h-[320px] md:flex-row md:items-start">
+            <div className="max-w-xl pr-0 md:pr-24">
+            <p className="text-xs font-semibold leading-tight text-[var(--primary)] sm:text-sm">Smart Online Bus Ticketing System</p>
+            <h1 className="mt-1.5 max-w-[12ch] text-3xl font-extrabold leading-[0.95] text-slate-900 sm:max-w-none sm:text-4xl lg:text-4xl xl:text-5xl">Travel Across Rwanda Easily</h1>
+            <p className="mt-2 max-w-lg text-base leading-6 text-slate-700 lg:text-base xl:text-lg">Book your bus ticket in seconds with TransLink Rwanda.</p>
+            <ul className="mt-3 space-y-1.5 text-sm text-slate-700 lg:text-sm xl:text-base">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                Real-time seat availability
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                Secure payment (MoMo / Cards)
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                Track your trip live
+              </li>
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link to="/book">
+                <Button className="rounded-lg px-4 py-2.5 text-sm">Book Ticket</Button>
+              </Link>
+              <Link to="/how-it-works">
+                <Button variant="outline" className="rounded-lg border-[#cedad2] bg-white/90 px-4 py-2.5 text-sm">How It Works</Button>
+              </Link>
+            </div>
+            </div>
+            <Link to="/book" className="hidden self-start md:absolute md:bottom-6 md:right-6 md:block">
+              <Button className="rounded-lg border border-[#ffffff] px-4 py-2 text-sm">Buy Ticket</Button>
+            </Link>
+          </div>
+          <div className="absolute right-3 top-3 cursor-pointer sm:right-4 sm:top-4 md:right-6 md:top-5">
+            <div className="inline-flex items-center gap-1.5 rounded-2xl border border-white/70 bg-white/80 px-2 py-1.5 shadow-[0_14px_40px_rgba(15,23,42,0.14)] backdrop-blur-sm">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-sm">
+                <Bot size={16} />
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ebfff4] text-[var(--primary)]">
+                  <Sparkles size={14} />
+                </span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eef5ff] text-[#2563eb]">
+                  <BrainCircuit size={14} />
+                </span>
+              </div>
+              <div className="hidden sm:block max-w-[160px]">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">AI Powered</p>
+                <p className="text-xs font-semibold leading-tight text-slate-900">Smart booking assistant</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <section className="grid gap-3 lg:grid-cols-[1.2fr_0.95fr]">
+        <Card className="!rounded-none border-[#d4dfd7] bg-white/95 p-3.5 sm:p-4">
+          <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">Popular Routes</h2>
+          {isLoadingLanding ? (
+            <p className="mt-3 text-sm text-[var(--muted)]">Loading routes...</p>
+          ) : popularRoutes.length === 0 ? (
+            <p className="mt-3 text-sm text-[var(--muted)]">No routes available yet.</p>
+          ) : (
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {popularRoutes.map((route) => (
+                <article key={`${route.from}-${route.to}`} className="rounded-lg border border-[#d4dfd7] bg-[#fbfdfc] p-2.5">
+                <p className="font-bold text-slate-900">
+                  {route.from} to {route.to}
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-700">{route.price}</p>
+                <Button className="mt-2 h-8 rounded-md px-3 text-xs" onClick={() => handleRouteSearch(route.from, route.to)}>
+                  View Buses
+                </Button>
+                </article>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card className="!rounded-none border-[#d4dfd7] bg-white/95 p-3.5 sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">Our Trusted Partners</h2>
+          </div>
+          {isLoadingAgencies ? (
+            <p className="mt-4 text-sm text-[var(--muted)]">Loading agencies...</p>
+          ) : agencies.length === 0 ? (
+            <p className="mt-4 text-sm text-[var(--muted)]">No approved agencies available yet.</p>
+          ) : (
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+              {agencies.map((agency) => (
+                <article key={agency.id} className="rounded-lg border border-[#d4dfd7] bg-[#fbfdfc] p-3">
+                  <div className="flex items-start gap-3">
+                    {agency.galleryImages?.length ? (
+                      <div className="relative h-10 w-10 overflow-hidden rounded-md border border-[#d7e3db]">
+                        <div
+                          className="flex h-full w-full transition-transform duration-700 ease-in-out"
+                          style={{ transform: `translateX(-${(slideIndex % agency.galleryImages.length) * 100}%)` }}
+                        >
+                          {agency.galleryImages.map((image, index) => (
+                            <img
+                              key={`${agency.id}-gallery-${index}`}
+                              src={image}
+                              alt={`${agency.name} ${index + 1}`}
+                              className="h-full w-full shrink-0 object-cover"
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ) : agency.logo ? (
+                      <img src={agency.logo} alt={agency.name} className="h-10 w-10 rounded-md border border-[#d7e3db] object-cover" />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-md border border-[#d7e3db] bg-[#f4faf6] text-xs font-bold text-[var(--primary)]">
+                        {agency.name.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-base font-bold text-slate-900 sm:text-lg">{agency.name}</p>
+                      <p className="text-sm text-[var(--muted)]">{agency.city || "Kigali"}</p>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs leading-5 text-[var(--muted)] sm:text-sm">{agency.slogan || "Trusted transport company."}</p>
+                  <Button className="mt-2 h-9 rounded-md px-4 text-sm" onClick={handleSearch}>
+                    View Buses
+                  </Button>
+                </article>
+              ))}
+            </div>
+          )}
+        </Card>
+      </section>
+    </div>
+  );
+}
+
+
+
+
