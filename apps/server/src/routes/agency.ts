@@ -140,7 +140,15 @@ router.post("/routes", async (req, res) => {
     return res.status(404).json({ message: "Agency not found" });
   }
 
-  const route = await prisma.route.create({ data: { ...parsed.data, agencyId: agency.id } });
+  const route = await prisma.route.create({
+    data: {
+      origin: parsed.data.origin,
+      destination: parsed.data.destination,
+      basePrice: parsed.data.basePrice,
+      distanceKm: parsed.data.distanceKm,
+      agency: { connect: { id: agency.id } }
+    }
+  });
   return res.status(201).json(route);
 });
 
@@ -386,7 +394,15 @@ router.post("/drivers", async (req, res) => {
     return res.status(409).json({ message: "Driver phone or license number already exists." });
   }
 
-  const driver = await prisma.driver.create({ data: { ...parsed.data, agencyId: agency.id } });
+  const driver = await prisma.driver.create({
+    data: {
+      fullName: parsed.data.fullName,
+      phone: parsed.data.phone,
+      licenseNumber: parsed.data.licenseNumber,
+      status: parsed.data.status,
+      agency: { connect: { id: agency.id } }
+    }
+  });
   return res.status(201).json(driver);
 });
 
@@ -731,5 +747,8 @@ router.get("/manifest/:tripId", async (req, res) => {
 });
 
 export default router;
+
+
+
 
 
