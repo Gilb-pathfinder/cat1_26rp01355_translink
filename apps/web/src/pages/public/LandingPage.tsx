@@ -38,6 +38,78 @@ type LandingData = {
   defaultSearch: { origin: string; destination: string } | null;
 };
 
+const normalizeLandingRoute = (value: unknown): LandingRoute | null => {
+  if (!value || typeof value !== "object") return null;
+  const route = value as Partial<LandingRoute>;
+  return {
+    from: typeof route.from === "string" ? route.from : "",
+    to: typeof route.to === "string" ? route.to : "",
+    time: typeof route.time === "string" ? route.time : "",
+    price: typeof route.price === "string" ? route.price : "",
+    tripCount: typeof route.tripCount === "number" ? route.tripCount : 0
+  };
+};
+
+const normalizeLandingData = (value: unknown): LandingData | null => {
+  if (!value || typeof value !== "object") return null;
+  const payload = value as Partial<LandingData>;
+  const stats =
+    payload.stats && typeof payload.stats === "object"
+      ? payload.stats
+      : { approvedAgencyCount: 0, routeCount: 0, paidPassengerCount: 0 };
+  const popularRoutes = Array.isArray(payload.popularRoutes)
+    ? payload.popularRoutes.map(normalizeLandingRoute).filter((route): route is LandingRoute => route !== null)
+    : [];
+  const defaultSearch =
+    payload.defaultSearch &&
+    typeof payload.defaultSearch === "object" &&
+    typeof payload.defaultSearch.origin === "string" &&
+    typeof payload.defaultSearch.destination === "string"
+      ? {
+          origin: payload.defaultSearch.origin,
+          destination: payload.defaultSearch.destination
+        }
+      : null;
+
+  return {
+    stats: {
+      approvedAgencyCount:
+        typeof stats.approvedAgencyCount === "number" ? stats.approvedAgencyCount : 0,
+      routeCount: typeof stats.routeCount === "number" ? stats.routeCount : 0,
+      paidPassengerCount:
+        typeof stats.paidPassengerCount === "number" ? stats.paidPassengerCount : 0
+    },
+    popularRoutes,
+    defaultSearch
+  };
+};
+
+const normalizeAgencyCard = (value: unknown): AgencyCard | null => {
+  if (!value || typeof value !== "object") return null;
+  const agency = value as Partial<AgencyCard> & { galleryImages?: unknown };
+  const galleryImages = Array.isArray(agency.galleryImages)
+    ? agency.galleryImages.filter((image): image is string => typeof image === "string" && image.length > 0)
+    : [];
+
+  return {
+    id: typeof agency.id === "string" ? agency.id : "",
+    name: typeof agency.name === "string" ? agency.name : "",
+    slogan: typeof agency.slogan === "string" ? agency.slogan : "",
+    city: typeof agency.city === "string" ? agency.city : "",
+    phone: typeof agency.phone === "string" ? agency.phone : "",
+    website: typeof agency.website === "string" ? agency.website : "",
+    logo: typeof agency.logo === "string" ? agency.logo : "",
+    galleryImages
+  };
+};
+
+const normalizeAgencyCards = (value: unknown): AgencyCard[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map(normalizeAgencyCard)
+    .filter((agency): agency is AgencyCard => agency !== null && agency.id.length > 0);
+};
+
 export default function LandingPage() {
   const navigate = useNavigate();
   const [landingData, setLandingData] = useState<LandingData | null>(null);
@@ -89,7 +161,7 @@ export default function LandingPage() {
       setIsLoadingLanding(true);
       try {
         const response = await api.get<LandingData>("/public/landing");
-        setLandingData(response.data);
+        setLandingData(normalizeLandingData(response.data));
       } catch {
         setLandingData(null);
       } finally {
@@ -101,7 +173,7 @@ export default function LandingPage() {
       setIsLoadingAgencies(true);
       try {
         const response = await api.get<AgencyCard[]>("/public/agencies");
-        setAgencies(response.data);
+        setAgencies(normalizeAgencyCards(response.data));
       } catch {
         setAgencies([]);
       } finally {
@@ -254,6 +326,7 @@ export default function LandingPage() {
     </div>
   );
 }
+
 
 
 
