@@ -89,14 +89,13 @@ export const BranchProvider = ({ children }: { children: React.ReactNode }) => {
       if (user.role === "ADMIN") {
         setIsLoading(true);
         try {
-          const response = await api.get<AdminAgencyRow[]>("/admin/agencies");
-          const cities = Array.from(
-            new Set(
-              response.data
-                .map((agency) => normalizeBranch(agency.city))
-                .filter(Boolean)
-            )
-          );
+          const response = await api.get<AdminAgencyRow[] | { data?: AdminAgencyRow[] }>("/admin/agencies");
+          const agencies = Array.isArray(response.data)
+            ? response.data
+            : Array.isArray(response.data?.data)
+              ? response.data.data
+              : [];
+          const cities = Array.from(new Set(agencies.map((agency) => normalizeBranch(agency.city)).filter(Boolean)));
           const nextOptions = cities.length > 0 ? ["All Locations", ...cities] : ["All Locations", ...DEFAULT_BRANCHES];
           applyOptions(nextOptions, "All Locations", false);
         } catch {
@@ -110,8 +109,13 @@ export const BranchProvider = ({ children }: { children: React.ReactNode }) => {
       if (user.role === "PASSENGER") {
         setIsLoading(true);
         try {
-          const response = await api.get<PassengerTicketRouteRow[]>("/passenger/my-tickets");
-          const routes = Array.from(new Set(response.data.map((ticket) => normalizePassengerRoute(ticket)).filter(Boolean)));
+          const response = await api.get<PassengerTicketRouteRow[] | { data?: PassengerTicketRouteRow[] }>("/passenger/my-tickets");
+          const tickets = Array.isArray(response.data)
+            ? response.data
+            : Array.isArray(response.data?.data)
+              ? response.data.data
+              : [];
+          const routes = Array.from(new Set(tickets.map((ticket) => normalizePassengerRoute(ticket)).filter(Boolean)));
           const nextOptions = routes.length > 0 ? ["All Routes", ...routes] : ["All Routes"];
           applyOptions(nextOptions, "All Routes", false);
         } catch {
