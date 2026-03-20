@@ -191,7 +191,7 @@ export default function AgencyReportsPage() {
         current.capacity += item.seatCapacity;
         map.set(item.route, current);
         return map;
-      }, new Map<string, { route: string; trips: number; revenue: number; bookedSeats: number; capacity: number }>())
+      }, new Map<string, { route: string; trips: number; revenue: number; bookedSeats: number; capacity: number }>()).values()
     )
       .map((item) => ({
         ...item,
@@ -210,7 +210,7 @@ export default function AgencyReportsPage() {
         current.bookings += item.bookedSeats;
         map.set(day, current);
         return map;
-      }, new Map<string, { day: string; revenue: number; bookings: number }>())
+      }, new Map<string, { day: string; revenue: number; bookings: number }>()).values()
     );
 
     const statusBreakdown = Array.from(
@@ -422,3 +422,7 @@ export default function AgencyReportsPage() {
     </div>
   );
 }
+
+
+
+

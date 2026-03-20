@@ -109,7 +109,6 @@ export default function AdminUsersPage() {
   const [fromDate, setFromDate] = useState(defaultRange.from);
   const [toDate, setToDate] = useState(defaultRange.to);
 
-  const unassignedAgencies = useMemo(() => agencies.filter((agency) => !agency.ownerId), [agencies]);
   const isEditing = Boolean(editingUserId);
   const activeFrom = fromDate ? startOfDay(fromDate) : null;
   const activeTo = toDate ? endOfDay(toDate) : null;
@@ -411,3 +410,4 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+
