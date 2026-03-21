@@ -1,24 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/services/api";
-
-type BarcodeDetectorResult = {
-  rawValue?: string;
-};
-
-type BarcodeDetectorInstance = {
-  detect: (source: CanvasImageSource) => Promise<BarcodeDetectorResult[]>;
-};
-
-type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorInstance;
-
-declare global {
-  interface Window {
-    BarcodeDetector?: BarcodeDetectorConstructor;
-    webkitAudioContext?: typeof AudioContext;
-  }
-}
 
 type ScanResult = {
   valid: boolean;
@@ -33,6 +17,14 @@ type ScanResult = {
   };
 };
 
+declare global {
+  interface Window {
+    webkitAudioContext?: typeof AudioContext;
+  }
+}
+
+const SCANNER_REGION_ID = "staff-qr-reader";
+
 export default function StaffScannerPage() {
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -42,13 +34,9 @@ export default function StaffScannerPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [cameraMessage, setCameraMessage] = useState("");
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const detectorRef = useRef<BarcodeDetectorInstance | null>(null);
-  const frameRef = useRef<number | null>(null);
-  const isProcessingRef = useRef(false);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const hasHandledScanRef = useRef(false);
 
   const playTone = (frequency: number, duration: number, type: OscillatorType) => {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -59,13 +47,11 @@ export default function StaffScannerPage() {
 
     const oscillator = context.createOscillator();
     const gainNode = context.createGain();
-
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(frequency, context.currentTime);
     gainNode.gain.setValueAtTime(0.0001, context.currentTime);
     gainNode.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.01);
     gainNode.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + duration);
-
     oscillator.connect(gainNode);
     gainNode.connect(context.destination);
     oscillator.start();
@@ -81,17 +67,27 @@ export default function StaffScannerPage() {
     playTone(320, 0.18, "sawtooth");
   };
 
-  const stopCamera = () => {
-    if (frameRef.current !== null) {
-      window.cancelAnimationFrame(frameRef.current);
-      frameRef.current = null;
+  const stopCamera = async () => {
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
+    hasHandledScanRef.current = false;
+
+    if (scanner) {
+      try {
+        if (scanner.isScanning) {
+          await scanner.stop();
+        }
+      } catch {
+        // Ignore scanner stop failures during cleanup.
+      }
+
+      try {
+        scanner.clear();
+      } catch {
+        // Ignore clear failures during cleanup.
+      }
     }
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.srcObject = null;
-    }
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
+
     setIsCameraOpen(false);
     setIsStartingCamera(false);
   };
@@ -133,179 +129,81 @@ export default function StaffScannerPage() {
     }
   };
 
-  const scanFrame = async () => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    const detector = detectorRef.current;
-
-    if (!video || !canvas || !detector || !isCameraOpen) return;
-
-    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !isProcessingRef.current) {
-      const width = video.videoWidth;
-      const height = video.videoHeight;
-
-      if (width > 0 && height > 0) {
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d");
-
-        if (context) {
-          context.drawImage(video, 0, 0, width, height);
-
-          try {
-            isProcessingRef.current = true;
-            const barcodes = await detector.detect(canvas);
-            const detectedValue = barcodes.find((item) => typeof item.rawValue === "string" && item.rawValue.trim().length > 0)?.rawValue?.trim();
-
-            if (detectedValue) {
-              setCameraMessage("QR code detected. Validating ticket...");
-              stopCamera();
-              void handleScanFromPayload(detectedValue);
-              return;
-            }
-          } catch {
-            setError("QR camera scanning is not supported on this browser.");
-            playErrorSound();
-            stopCamera();
-            return;
-          } finally {
-            isProcessingRef.current = false;
-          }
-        }
-      }
-    }
-
-    frameRef.current = window.requestAnimationFrame(() => {
-      void scanFrame();
-    });
-  };
-
-  const waitForVideoReady = async (video: HTMLVideoElement) => {
-    await new Promise<void>((resolve, reject) => {
-      const timeout = window.setTimeout(() => {
-        cleanup();
-        reject(new Error("Camera preview did not start."));
-      }, 2500);
-
-      const handleReady = () => {
-        if (video.videoWidth > 0 && video.videoHeight > 0) {
-          cleanup();
-          resolve();
-        }
-      };
-
-      const cleanup = () => {
-        window.clearTimeout(timeout);
-        video.removeEventListener("loadedmetadata", handleReady);
-        video.removeEventListener("loadeddata", handleReady);
-        video.removeEventListener("canplay", handleReady);
-      };
-
-      video.addEventListener("loadedmetadata", handleReady);
-      video.addEventListener("loadeddata", handleReady);
-      video.addEventListener("canplay", handleReady);
-      handleReady();
-    });
-  };
-
-  const openCameraStream = async () => {
-    const video = videoRef.current;
-    if (!video) throw new Error("Camera view is not ready.");
-
-    const candidates: MediaStreamConstraints[] = [
-      {
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        },
-        audio: false
-      },
-      {
-        video: {
-          facingMode: "environment"
-        },
-        audio: false
-      },
-      {
-        video: true,
-        audio: false
-      }
-    ];
-
-    let lastError: unknown = null;
-
-    for (const constraints of candidates) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        video.srcObject = stream;
-        await video.play();
-        await waitForVideoReady(video);
-        return stream;
-      } catch (err) {
-        lastError = err;
-        const currentStream = video.srcObject as MediaStream | null;
-        currentStream?.getTracks().forEach((track) => track.stop());
-        video.srcObject = null;
-      }
-    }
-
-    throw lastError instanceof Error ? lastError : new Error("Unable to start camera stream.");
-  };
-
   const handleStartCamera = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Camera access is not supported on this browser.");
-      playErrorSound();
-      return;
-    }
-
-    const BarcodeDetectorApi = window.BarcodeDetector;
-    if (!BarcodeDetectorApi) {
-      setError("QR camera scanning is not supported on this browser.");
-      playErrorSound();
-      return;
-    }
-
     setError("");
     setSuccess("");
     setCameraMessage("Starting scanner...");
     setIsStartingCamera(true);
+    hasHandledScanRef.current = false;
+
+    const scanner = new Html5Qrcode(SCANNER_REGION_ID, {
+      formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+      useBarCodeDetectorIfSupported: false,
+      verbose: false
+    });
+
+    scannerRef.current = scanner;
+
+    const scanConfig = {
+      fps: 10,
+      qrbox: { width: 220, height: 220 },
+      aspectRatio: 1.7778,
+      disableFlip: false,
+      videoConstraints: {
+        facingMode: "environment"
+      }
+    };
 
     try {
-      detectorRef.current = new BarcodeDetectorApi({ formats: ["qr_code"] });
-      const stream = await openCameraStream();
-      streamRef.current = stream;
+      await scanner.start(
+        { facingMode: "environment" },
+        scanConfig,
+        (decodedText) => {
+          if (hasHandledScanRef.current) return;
+          hasHandledScanRef.current = true;
+          setCameraMessage("QR code detected. Validating ticket...");
+          void stopCamera().then(() => handleScanFromPayload(decodedText));
+        },
+        () => {
+          // Ignore frame-level decode misses.
+        }
+      );
+
       setIsCameraOpen(true);
       setCameraMessage("Point the camera at the passenger QR code.");
-    } catch (err: any) {
-      stopCamera();
-      setError(err?.message || "Unable to start scanner.");
-      setCameraMessage("");
-      playErrorSound();
+    } catch (firstError) {
+      try {
+        await scanner.start(
+          { facingMode: "user" },
+          { ...scanConfig, videoConstraints: { facingMode: "user" } },
+          (decodedText) => {
+            if (hasHandledScanRef.current) return;
+            hasHandledScanRef.current = true;
+            setCameraMessage("QR code detected. Validating ticket...");
+            void stopCamera().then(() => handleScanFromPayload(decodedText));
+          },
+          () => {
+            // Ignore frame-level decode misses.
+          }
+        );
+
+        setIsCameraOpen(true);
+        setCameraMessage("Point the camera at the passenger QR code.");
+      } catch (secondError: any) {
+        await stopCamera();
+        const message = secondError?.message || (firstError as Error)?.message || "Unable to start scanner.";
+        setError(message);
+        setCameraMessage("");
+        playErrorSound();
+      }
     } finally {
       setIsStartingCamera(false);
     }
   };
 
   useEffect(() => {
-    if (!isCameraOpen) return;
-
-    frameRef.current = window.requestAnimationFrame(() => {
-      void scanFrame();
-    });
-
     return () => {
-      if (frameRef.current !== null) {
-        window.cancelAnimationFrame(frameRef.current);
-        frameRef.current = null;
-      }
-    };
-  }, [isCameraOpen]);
-
-  useEffect(() => {
-    return () => {
-      stopCamera();
+      void stopCamera();
       audioContextRef.current?.close().catch(() => undefined);
     };
   }, []);
@@ -340,7 +238,7 @@ export default function StaffScannerPage() {
             {isStartingCamera ? "Opening Scanner..." : isCameraOpen ? "Scanner Ready" : "Scan Ticket"}
           </Button>
           {isCameraOpen && (
-            <Button type="button" variant="outline" onClick={stopCamera}>
+            <Button type="button" variant="outline" onClick={() => void stopCamera()}>
               Stop Scanner
             </Button>
           )}
@@ -348,12 +246,9 @@ export default function StaffScannerPage() {
 
         {cameraMessage && <p className="text-sm text-[var(--muted)]">{cameraMessage}</p>}
 
-        {isCameraOpen && (
-          <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#d7e3db] bg-slate-950">
-            <video ref={videoRef} className="aspect-video w-full object-cover" autoPlay muted playsInline />
-            <canvas ref={canvasRef} className="hidden" />
-          </div>
-        )}
+        <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#d7e3db] bg-slate-950">
+          <div id={SCANNER_REGION_ID} className="min-h-[220px] [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
+        </div>
       </Card>
 
       {scanResult?.booking && (
