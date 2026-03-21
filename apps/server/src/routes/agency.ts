@@ -100,7 +100,24 @@ const settingsSchema = z.object({
     .optional()
 });
 
-const getCurrentAgency = async (userId: string) => prisma.agency.findUnique({ where: { ownerId: userId } });
+const getCurrentAgency = async (userId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { agencyId: true }
+  });
+
+  if (user?.agencyId) {
+    const agencyByMembership = await prisma.agency.findUnique({
+      where: { id: user.agencyId }
+    });
+    if (agencyByMembership) {
+      return agencyByMembership;
+    }
+  }
+
+  // Backward compatibility for accounts that only map via ownerId.
+  return prisma.agency.findUnique({ where: { ownerId: userId } });
+};
 
 router.get("/dashboard", async (req, res) => {
   const agency = await getCurrentAgency(req.auth!.userId);
