@@ -224,7 +224,7 @@ export default function AdminDashboardPage() {
           <h2 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">Admin Dashboard</h2>
           <p className="text-xs text-[var(--muted)] sm:text-sm">Live platform summary across users, agencies, bookings, and trips.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
             value={selectedPreset}
             onChange={(e) => {
@@ -434,6 +434,7 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
+
 
 
 

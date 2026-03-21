@@ -250,7 +250,7 @@ export default function AdminUsersPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">User Management</h2>
           <p className="text-sm text-[var(--muted)]">Create, edit, activate, and delete platform users.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
             value={selectedPreset}
             onChange={(e) => {
@@ -410,4 +410,5 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+
 

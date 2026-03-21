@@ -134,22 +134,22 @@ export default function PassengerTicketsPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">My Tickets</h2>
           <p className="text-sm text-[var(--muted)]">View your active, used, and expired tickets in one place.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <select value={selectedPreset} onChange={(e) => { const preset = e.target.value as DatePreset; setSelectedPreset(preset); if (preset === "Custom range") return; const nextRange = getPresetValues(preset); setFromDate(nextRange.from); setToDate(nextRange.to); }} className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none">
+        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-row sm:items-center">
+          <select value={selectedPreset} onChange={(e) => { const preset = e.target.value as DatePreset; setSelectedPreset(preset); if (preset === "Custom range") return; const nextRange = getPresetValues(preset); setFromDate(nextRange.from); setToDate(nextRange.to); }} className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm">
             {datePresets.map((preset) => <option key={preset} value={preset}>{preset}</option>)}
           </select>
-          <input type="date" value={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setFromDate(e.target.value); }} className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none" />
-          <input type="date" value={toDate} min={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setToDate(e.target.value); }} className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none" />
-          <Link to="/routes"><Button>Book Ticket</Button></Link>
+          <input type="date" value={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setFromDate(e.target.value); }} className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm" />
+          <input type="date" value={toDate} min={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setToDate(e.target.value); }} className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm" />
+          <Link to="/routes"><Button className="h-10 px-2 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm">Book Ticket</Button></Link>
         </div>
       </div>
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Stat label="Tickets In Range" value={isLoading ? "..." : String(stats.total)} />
-        <Stat label="Valid Tickets" value={isLoading ? "..." : String(stats.valid)} />
-        <Stat label="Paid Amount" value={isLoading ? "..." : `RWF ${stats.spent.toLocaleString()}`} />
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="Tickets In Range" value={isLoading ? "..." : String(stats.total)} compact className="min-w-0" />
+        <Stat label="Valid Tickets" value={isLoading ? "..." : String(stats.valid)} compact className="min-w-0" />
+        <Stat label="Paid Amount" value={isLoading ? "..." : `RWF ${stats.spent.toLocaleString()}`} compact className="min-w-0 break-words" />
       </div>
 
       <Card>
@@ -160,46 +160,87 @@ export default function PassengerTicketsPage() {
         {isLoading ? (
           <p className="mt-3 text-sm text-[var(--muted)]">Loading tickets...</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-wide text-[var(--muted)]">
-                <tr>
-                  <th className="px-2 py-2">Booking Ref</th>
-                  <th className="px-2 py-2">Route</th>
-                  <th className="px-2 py-2">Departure</th>
-                  <th className="px-2 py-2">Seat</th>
-                  <th className="px-2 py-2">Company</th>
-                  <th className="px-2 py-2">Status</th>
-                  <th className="px-2 py-2">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTickets.map((ticket) => {
-                  const displayStatus = getDisplayStatus(ticket);
-                  return (
-                    <tr key={ticket.id} className="border-t border-[#ecf3ef]">
-                      <td className="px-2 py-2 font-semibold text-slate-800">{ticket.bookingRef}</td>
-                      <td className="px-2 py-2">{ticket.trip.route.origin} - {ticket.trip.route.destination}</td>
-                      <td className="px-2 py-2 text-xs text-[var(--muted)]">{new Date(ticket.trip.departureAt).toLocaleString()}</td>
-                      <td className="px-2 py-2">{ticket.seat?.seatNumber || "-"}</td>
-                      <td className="px-2 py-2">{ticket.trip.agency.name}</td>
-                      <td className="px-2 py-2">
-                        <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${getStatusClassName(displayStatus)}`}>
-                          {displayStatus}
-                        </span>
-                      </td>
-                      <td className="px-2 py-2">
-                        <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={() => setActiveQrTicket(ticket)}>
-                          Show QR
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {filteredTickets.length === 0 && <tr><td colSpan={7} className="px-2 py-4 text-center text-[var(--muted)]">No tickets found for this date range.</td></tr>}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="mt-3 space-y-3 md:hidden">
+              {filteredTickets.map((ticket) => {
+                const displayStatus = getDisplayStatus(ticket);
+                return (
+                  <div key={`mobile-${ticket.id}`} className="rounded-lg border border-[#e2ece7] bg-[#fbfdfc] p-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-semibold leading-4 text-slate-900">{ticket.trip.route.origin} - {ticket.trip.route.destination}</p>
+                        <p className="mt-0.5 text-[9px] leading-3.5 text-[var(--muted)]">{ticket.bookingRef} · {ticket.trip.agency.name}</p>
+                      </div>
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[8px] font-semibold ${getStatusClassName(displayStatus)}`}>
+                        {displayStatus}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-xs">
+                      <div className="rounded-md bg-white px-2 py-1">
+                        <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Departure</p>
+                        <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{new Date(ticket.trip.departureAt).toLocaleDateString()}</p>
+                      </div>
+                      <div className="rounded-md bg-white px-2 py-1">
+                        <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Seat</p>
+                        <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{ticket.seat?.seatNumber || "-"}</p>
+                      </div>
+                      <div className="rounded-md bg-white px-2 py-1">
+                        <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Paid</p>
+                        <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">RWF {(ticket.payment?.amount || 0).toLocaleString()}</p>
+                      </div>
+                      <div className="rounded-md bg-white px-2 py-1">
+                        <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Passenger</p>
+                        <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{ticket.passengerName}</p>
+                      </div>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-1 gap-1.5">
+                      <Button type="button" variant="outline" className="h-9 px-2 text-xs" onClick={() => setActiveQrTicket(ticket)}>Show QR</Button>
+                    </div>
+                  </div>
+                );
+              })}
+              {filteredTickets.length === 0 && <p className="rounded-xl border border-[#e2ece7] px-3 py-4 text-center text-sm text-[var(--muted)]">No tickets found for this date range.</p>}
+            </div>
+
+            <div className="mt-3 hidden overflow-x-auto md:block">
+              <table className="min-w-full text-left text-sm">
+                <thead className="text-xs uppercase tracking-wide text-[var(--muted)]">
+                  <tr>
+                    <th className="px-2 py-2">Booking Ref</th>
+                    <th className="px-2 py-2">Route</th>
+                    <th className="px-2 py-2">Departure</th>
+                    <th className="px-2 py-2">Seat</th>
+                    <th className="px-2 py-2">Company</th>
+                    <th className="px-2 py-2">Status</th>
+                    <th className="px-2 py-2">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTickets.map((ticket) => {
+                    const displayStatus = getDisplayStatus(ticket);
+                    return (
+                      <tr key={ticket.id} className="border-t border-[#ecf3ef]">
+                        <td className="px-2 py-2 font-semibold text-slate-800">{ticket.bookingRef}</td>
+                        <td className="px-2 py-2">{ticket.trip.route.origin} - {ticket.trip.route.destination}</td>
+                        <td className="px-2 py-2 text-xs text-[var(--muted)]">{new Date(ticket.trip.departureAt).toLocaleString()}</td>
+                        <td className="px-2 py-2">{ticket.seat?.seatNumber || "-"}</td>
+                        <td className="px-2 py-2">{ticket.trip.agency.name}</td>
+                        <td className="px-2 py-2">
+                          <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${getStatusClassName(displayStatus)}`}>
+                            {displayStatus}
+                          </span>
+                        </td>
+                        <td className="px-2 py-2">
+                          <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={() => setActiveQrTicket(ticket)}>Show QR</Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredTickets.length === 0 && <tr><td colSpan={7} className="px-2 py-4 text-center text-[var(--muted)]">No tickets found for this date range.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 
@@ -221,3 +262,5 @@ export default function PassengerTicketsPage() {
     </div>
   );
 }
+
+

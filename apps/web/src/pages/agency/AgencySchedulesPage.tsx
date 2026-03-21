@@ -260,7 +260,7 @@ export default function AgencySchedulesPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">Schedules Management</h2>
           <p className="text-sm text-[var(--muted)]">Create and manage live trip schedules.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
             value={selectedPreset}
             onChange={(e) => {
@@ -271,7 +271,7 @@ export default function AgencySchedulesPage() {
               setFromDate(nextRange.from);
               setToDate(nextRange.to);
             }}
-            className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none"
+            className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm"
           >
             {datePresets.map((preset) => (
               <option key={preset} value={preset}>{preset}</option>
@@ -284,7 +284,7 @@ export default function AgencySchedulesPage() {
               setSelectedPreset("Custom range");
               setFromDate(e.target.value);
             }}
-            className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none"
+            className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm"
           />
           <input
             type="date"
@@ -294,9 +294,9 @@ export default function AgencySchedulesPage() {
               setSelectedPreset("Custom range");
               setToDate(e.target.value);
             }}
-            className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none"
+            className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm"
           />
-          <Button type="button" onClick={() => setShowForm(true)}>Create Schedule</Button>
+          <Button type="button" className="h-9 px-2 py-1 text-[11px] leading-tight sm:h-10 sm:px-4 sm:py-2 sm:text-sm" onClick={() => setShowForm(true)}>Create</Button>
         </div>
       </div>
 
@@ -311,128 +311,147 @@ export default function AgencySchedulesPage() {
         {isLoading ? (
           <p className="mt-3 text-sm text-[var(--muted)]">Loading schedules...</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-wide text-[var(--muted)]">
-                <tr>
-                  <th className="px-2 py-2">Route</th>
-                  <th className="px-2 py-2">Bus</th>
-                  <th className="px-2 py-2">Seats</th>
-                  <th className="px-2 py-2">Departure</th>
-                  <th className="px-2 py-2">Arrival</th>
-                  <th className="px-2 py-2">Price</th>
-                  <th className="px-2 py-2">Status</th>
-                  <th className="px-2 py-2">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredSchedules.map((schedule) => (
-                  <tr key={schedule.id} className="border-t border-[#ecf3ef]">
-                    <td className="px-2 py-2">{schedule.route.origin} - {schedule.route.destination}</td>
-                    <td className="px-2 py-2">{schedule.bus.plateNumber}</td>
-                    <td className="px-2 py-2">{schedule.seatCapacity}</td>
-                    <td className="px-2 py-2 text-xs">
-                      {editingId === schedule.id ? (
-                        <input
-                          className="rounded border border-[#d7e3db] p-1.5"
-                          type="datetime-local"
-                          value={editForm.departureAt}
-                          onChange={(e) => setEditForm((p) => ({ ...p, departureAt: e.target.value }))}
-                        />
-                      ) : (
-                        new Date(schedule.departureAt).toLocaleString()
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-xs">
-                      {editingId === schedule.id ? (
-                        <input
-                          className="rounded border border-[#d7e3db] p-1.5"
-                          type="datetime-local"
-                          value={editForm.arrivalAt}
-                          onChange={(e) => setEditForm((p) => ({ ...p, arrivalAt: e.target.value }))}
-                        />
-                      ) : (
-                        new Date(schedule.arrivalAt).toLocaleString()
-                      )}
-                    </td>
-                    <td className="px-2 py-2">
-                      {editingId === schedule.id ? (
-                        <input
-                          className="w-28 rounded border border-[#d7e3db] p-1.5"
-                          type="number"
-                          min={1}
-                          value={editForm.price}
-                          onChange={(e) => setEditForm((p) => ({ ...p, price: e.target.value }))}
-                        />
-                      ) : (
-                        `RWF ${schedule.price.toLocaleString()}`
-                      )}
-                    </td>
-                    <td className="px-2 py-2">
-                      {editingId === schedule.id ? (
-                        <select
-                          className="rounded border border-[#d7e3db] p-1.5"
-                          value={editForm.status}
-                          onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}
-                        >
+          <>
+            <div className="mt-3 space-y-3 md:hidden">
+              {filteredSchedules.map((schedule) => (
+                <div key={`mobile-${schedule.id}`} className="rounded-lg border border-[#e2ece7] bg-[#fbfdfc] p-2">
+                  {editingId === schedule.id ? (
+                    <div className="space-y-2">
+                      <div className="grid gap-2">
+                        <input className="rounded-lg border border-[#d7e3db] p-2 text-sm" type="datetime-local" value={editForm.departureAt} onChange={(e) => setEditForm((p) => ({ ...p, departureAt: e.target.value }))} />
+                        <input className="rounded-lg border border-[#d7e3db] p-2 text-sm" type="datetime-local" value={editForm.arrivalAt} onChange={(e) => setEditForm((p) => ({ ...p, arrivalAt: e.target.value }))} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input className="rounded-lg border border-[#d7e3db] p-2 text-sm" type="number" min={1} value={editForm.price} onChange={(e) => setEditForm((p) => ({ ...p, price: e.target.value }))} />
+                        <select className="rounded-lg border border-[#d7e3db] p-2 text-sm" value={editForm.status} onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}>
                           <option value="SCHEDULED">Scheduled</option>
                           <option value="DELAYED">Delayed</option>
                           <option value="CANCELLED">Cancelled</option>
                         </select>
-                      ) : (
-                        schedule.status
-                      )}
-                    </td>
-                    <td className="px-2 py-2">
-                      <div className="flex flex-wrap gap-1.5">
-                        {editingId === schedule.id ? (
-                          <>
-                            <Button type="button" className="px-2 py-1 text-xs" onClick={() => void saveEdit()} disabled={isActioning}>
-                              Save
-                            </Button>
-                            <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={cancelEdit} disabled={isActioning}>
-                              Cancel
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={() => startEdit(schedule)} disabled={isActioning}>
-                              Edit
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              className="px-2 py-1 text-xs"
-                              onClick={() => void toggleScheduleStatus(schedule)}
-                              disabled={isActioning}
-                            >
-                              {schedule.status === "CANCELLED" ? "Activate" : "Deactivate"}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              className="border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
-                              onClick={() => void deleteSchedule(schedule.id)}
-                              disabled={isActioning}
-                            >
-                              Delete
-                            </Button>
-                          </>
-                        )}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-                {filteredSchedules.length === 0 && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button type="button" className="h-9 px-2 text-xs" onClick={() => void saveEdit()} disabled={isActioning}>Save</Button>
+                        <Button type="button" variant="outline" className="h-9 px-2 text-xs" onClick={cancelEdit} disabled={isActioning}>Cancel</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-semibold leading-4 text-slate-900">{schedule.route.origin} - {schedule.route.destination}</p>
+                          <p className="mt-0.5 text-[9px] leading-3.5 text-[var(--muted)]">{schedule.bus.plateNumber} · {new Date(schedule.departureAt).toLocaleDateString()}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[8px] font-semibold text-slate-700">{schedule.status}</span>
+                      </div>
+                      <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-xs">
+                        <div className="rounded-md bg-white px-2 py-1">
+                          <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Departure</p>
+                          <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{new Date(schedule.departureAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                        </div>
+                        <div className="rounded-md bg-white px-2 py-1">
+                          <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Arrival</p>
+                          <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{new Date(schedule.arrivalAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                        </div>
+                        <div className="rounded-md bg-white px-2 py-1">
+                          <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Price</p>
+                          <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">RWF {schedule.price.toLocaleString()}</p>
+                        </div>
+                        <div className="rounded-md bg-white px-2 py-1">
+                          <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Seats</p>
+                          <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{schedule.seatCapacity}</p>
+                        </div>
+                      </div>
+                      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                        <Button type="button" variant="outline" className="h-9 px-2 text-xs" onClick={() => startEdit(schedule)} disabled={isActioning}>Edit</Button>
+                        <Button type="button" variant="outline" className="h-9 px-2 text-xs" onClick={() => void toggleScheduleStatus(schedule)} disabled={isActioning}>{schedule.status === "CANCELLED" ? "Activate" : "Deactivate"}</Button>
+                        <Button type="button" variant="outline" className="h-9 border-red-200 px-2 text-xs text-red-700 hover:bg-red-50" onClick={() => void deleteSchedule(schedule.id)} disabled={isActioning}>Delete</Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+              {filteredSchedules.length === 0 && <p className="rounded-xl border border-[#e2ece7] px-3 py-4 text-center text-sm text-[var(--muted)]">No schedules found for this date range.</p>}
+            </div>
+
+            <div className="mt-3 hidden overflow-x-auto md:block">
+              <table className="min-w-full text-left text-sm">
+                <thead className="text-xs uppercase tracking-wide text-[var(--muted)]">
                   <tr>
-                    <td colSpan={8} className="px-2 py-4 text-center text-[var(--muted)]">
-                      No schedules found for this date range.
-                    </td>
+                    <th className="px-2 py-2">Route</th>
+                    <th className="px-2 py-2">Bus</th>
+                    <th className="px-2 py-2">Seats</th>
+                    <th className="px-2 py-2">Departure</th>
+                    <th className="px-2 py-2">Arrival</th>
+                    <th className="px-2 py-2">Price</th>
+                    <th className="px-2 py-2">Status</th>
+                    <th className="px-2 py-2">Actions</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filteredSchedules.map((schedule) => (
+                    <tr key={schedule.id} className="border-t border-[#ecf3ef]">
+                      <td className="px-2 py-2">{schedule.route.origin} - {schedule.route.destination}</td>
+                      <td className="px-2 py-2">{schedule.bus.plateNumber}</td>
+                      <td className="px-2 py-2">{schedule.seatCapacity}</td>
+                      <td className="px-2 py-2 text-xs">
+                        {editingId === schedule.id ? (
+                          <input className="rounded border border-[#d7e3db] p-1.5" type="datetime-local" value={editForm.departureAt} onChange={(e) => setEditForm((p) => ({ ...p, departureAt: e.target.value }))} />
+                        ) : (
+                          new Date(schedule.departureAt).toLocaleString()
+                        )}
+                      </td>
+                      <td className="px-2 py-2 text-xs">
+                        {editingId === schedule.id ? (
+                          <input className="rounded border border-[#d7e3db] p-1.5" type="datetime-local" value={editForm.arrivalAt} onChange={(e) => setEditForm((p) => ({ ...p, arrivalAt: e.target.value }))} />
+                        ) : (
+                          new Date(schedule.arrivalAt).toLocaleString()
+                        )}
+                      </td>
+                      <td className="px-2 py-2">
+                        {editingId === schedule.id ? (
+                          <input className="w-28 rounded border border-[#d7e3db] p-1.5" type="number" min={1} value={editForm.price} onChange={(e) => setEditForm((p) => ({ ...p, price: e.target.value }))} />
+                        ) : (
+                          `RWF ${schedule.price.toLocaleString()}`
+                        )}
+                      </td>
+                      <td className="px-2 py-2">
+                        {editingId === schedule.id ? (
+                          <select className="rounded border border-[#d7e3db] p-1.5" value={editForm.status} onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}>
+                            <option value="SCHEDULED">Scheduled</option>
+                            <option value="DELAYED">Delayed</option>
+                            <option value="CANCELLED">Cancelled</option>
+                          </select>
+                        ) : (
+                          schedule.status
+                        )}
+                      </td>
+                      <td className="px-2 py-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {editingId === schedule.id ? (
+                            <>
+                              <Button type="button" className="px-2 py-1 text-xs" onClick={() => void saveEdit()} disabled={isActioning}>Save</Button>
+                              <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={cancelEdit} disabled={isActioning}>Cancel</Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={() => startEdit(schedule)} disabled={isActioning}>Edit</Button>
+                              <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={() => void toggleScheduleStatus(schedule)} disabled={isActioning}>{schedule.status === "CANCELLED" ? "Activate" : "Deactivate"}</Button>
+                              <Button type="button" variant="outline" className="border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50" onClick={() => void deleteSchedule(schedule.id)} disabled={isActioning}>Delete</Button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredSchedules.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="px-2 py-4 text-center text-[var(--muted)]">No schedules found for this date range.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 
@@ -529,3 +548,7 @@ export default function AgencySchedulesPage() {
     </div>
   );
 }
+
+
+
+

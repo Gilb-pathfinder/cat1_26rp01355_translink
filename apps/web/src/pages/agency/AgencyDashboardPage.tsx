@@ -169,7 +169,7 @@ export default function AgencyDashboardPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">Agency Dashboard</h2>
           <p className="text-sm text-[var(--muted)]">Live route, schedule, passenger, and revenue overview for your agency.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select value={selectedPreset} onChange={(e) => {
             const preset = e.target.value as DatePreset;
             setSelectedPreset(preset);
@@ -187,11 +187,11 @@ export default function AgencyDashboardPage() {
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Active Routes" value={isLoading ? "..." : String(summary.activeRoutes)} />
-        <Stat label="Trips in Range" value={isLoading ? "..." : String(filteredSchedules.length)} />
-        <Stat label="Boarded / Paid" value={isLoading ? "..." : `${summary.boarded} / ${summary.paid}`} />
-        <Stat label="Revenue in Range" value={isLoading ? "..." : money(summary.revenue || stats?.totalRevenue || 0)} />
+      <div className="grid grid-cols-4 gap-3">
+        <Stat label="Active Routes" value={isLoading ? "..." : String(summary.activeRoutes)} compact className="min-w-0" />
+        <Stat label="Trips in Range" value={isLoading ? "..." : String(filteredSchedules.length)} compact className="min-w-0" />
+        <Stat label="Boarded / Paid" value={isLoading ? "..." : `${summary.boarded} / ${summary.paid}`} compact className="min-w-0" />
+        <Stat label="Revenue in Range" value={isLoading ? "..." : money(summary.revenue || stats?.totalRevenue || 0)} compact className="min-w-0 break-words" />
       </div>
 
       <div className="grid gap-3 xl:grid-cols-[1.15fr_0.85fr]">
@@ -280,3 +280,7 @@ export default function AgencyDashboardPage() {
     </div>
   );
 }
+
+
+
+

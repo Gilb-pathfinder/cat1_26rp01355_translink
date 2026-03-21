@@ -61,7 +61,7 @@ export default function AdminReportsPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">System Reports</h2>
           <p className="text-sm text-[var(--muted)]">High-level reporting summary for operations, finance, and platform activity.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select value={selectedPreset} onChange={(e) => {
             const preset = e.target.value as DatePreset;
             setSelectedPreset(preset);
@@ -112,3 +112,4 @@ export default function AdminReportsPage() {
     </div>
   );
 }
+

@@ -134,20 +134,20 @@ export default function PassengerTrackingPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">Track Bus</h2>
           <p className="text-sm text-[var(--muted)]">Track your available trips and monitor live location details.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <select value={selectedPreset} onChange={(e) => { const preset = e.target.value as DatePreset; setSelectedPreset(preset); if (preset === "Custom range") return; const nextRange = getPresetValues(preset); setFromDate(nextRange.from); setToDate(nextRange.to); }} className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
+          <select value={selectedPreset} onChange={(e) => { const preset = e.target.value as DatePreset; setSelectedPreset(preset); if (preset === "Custom range") return; const nextRange = getPresetValues(preset); setFromDate(nextRange.from); setToDate(nextRange.to); }} className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm">
             {datePresets.map((preset) => <option key={preset} value={preset}>{preset}</option>)}
           </select>
-          <input type="date" value={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setFromDate(e.target.value); }} className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none" />
-          <input type="date" value={toDate} min={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setToDate(e.target.value); }} className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none" />
+          <input type="date" value={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setFromDate(e.target.value); }} className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm" />
+          <input type="date" value={toDate} min={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setToDate(e.target.value); }} className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm" />
         </div>
       </div>
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Stat label="Trips In Range" value={isLoading ? "..." : String(stats.total)} />
-        <Stat label="Upcoming Trips" value={isLoading ? "..." : String(stats.upcoming)} />
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label="Trips In Range" value={isLoading ? "..." : String(stats.total)} compact className="min-w-0" />
+        <Stat label="Upcoming Trips" value={isLoading ? "..." : String(stats.upcoming)} compact className="min-w-0" />
       </div>
 
       <Card className="space-y-3">
@@ -192,3 +192,5 @@ export default function PassengerTrackingPage() {
     </div>
   );
 }
+
+

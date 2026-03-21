@@ -94,18 +94,18 @@ export default function AgencyPassengersPage() {
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-xs uppercase tracking-wide text-[var(--muted)]">Total Passengers</p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900">{passengers.length}</p>
+      <div className="grid grid-cols-3 gap-2">
+        <Card className="p-3">
+          <p className="text-[10px] uppercase tracking-wide text-[var(--muted)]">Total Passengers</p>
+          <p className="mt-1 text-xl font-extrabold text-slate-900">{passengers.length}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-xs uppercase tracking-wide text-[var(--muted)]">Paid / Boarded</p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900">{paidCount} / {usedCount}</p>
+        <Card className="p-3">
+          <p className="text-[10px] uppercase tracking-wide text-[var(--muted)]">Paid / Boarded</p>
+          <p className="mt-1 text-xl font-extrabold text-slate-900">{paidCount} / {usedCount}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-xs uppercase tracking-wide text-[var(--muted)]">Departing Today</p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900">{todaysDepartures}</p>
+        <Card className="p-3">
+          <p className="text-[10px] uppercase tracking-wide text-[var(--muted)]">Departing Today</p>
+          <p className="mt-1 text-xl font-extrabold text-slate-900">{todaysDepartures}</p>
         </Card>
       </div>
 
@@ -144,7 +144,7 @@ export default function AgencyPassengersPage() {
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-wide text-[var(--muted)]">
+              <thead className="text-[10px] uppercase tracking-wide text-[var(--muted)]">
                 <tr>
                   <th className="px-2 py-2">Passenger</th>
                   <th className="px-2 py-2">Phone</th>
@@ -180,4 +180,5 @@ export default function AgencyPassengersPage() {
     </div>
   );
 }
+
 

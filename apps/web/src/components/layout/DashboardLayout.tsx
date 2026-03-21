@@ -165,7 +165,8 @@ export const DashboardLayout = () => {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const notificationsRef = useRef<HTMLDivElement | null>(null);
-  const userMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileUserMenuRef = useRef<HTMLDivElement | null>(null);
+  const desktopUserMenuRef = useRef<HTMLDivElement | null>(null);
   if (!user) return null;
 
   const isAgency = user.role === "AGENCY";
@@ -216,11 +217,12 @@ export const DashboardLayout = () => {
       if (notificationsRef.current && !notificationsRef.current.contains(target)) {
         setNotificationsOpen(false);
       }
-      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
+      const insideMobileUserMenu = mobileUserMenuRef.current?.contains(target) ?? false;
+      const insideDesktopUserMenu = desktopUserMenuRef.current?.contains(target) ?? false;
+      if (!insideMobileUserMenu && !insideDesktopUserMenu) {
         setUserMenuOpen(false);
       }
     };
-
     document.addEventListener("mousedown", handlePointerDown);
     return () => document.removeEventListener("mousedown", handlePointerDown);
   }, []);
@@ -233,7 +235,7 @@ export const DashboardLayout = () => {
           <Globe size={18} />
           <span className="sr-only">{languageLabel}</span>
         </summary>
-        <div className="absolute right-0 mt-2 w-48 rounded-xl border border-[#c6d7cc] bg-white p-2 shadow-lg">
+        <div className="absolute right-0 z-30 mt-2 w-[min(14rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] rounded-xl border border-[#c6d7cc] bg-white p-2 shadow-lg sm:w-48 sm:max-w-none">
           <p className="border-b border-[#e1ebe5] px-2 pb-2 text-sm font-semibold text-slate-800">Language</p>
           <div className="mt-2 grid gap-1 text-sm text-slate-700">
             {([
@@ -274,7 +276,7 @@ export const DashboardLayout = () => {
           )}
         </button>
         {notificationsOpen && (
-          <div className="absolute right-0 mt-2 w-72 rounded-xl border border-[#c6d7cc] bg-white p-2 shadow-lg">
+          <div className="absolute right-0 z-30 mt-2 w-[min(16rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] rounded-xl border border-[#c6d7cc] bg-white p-2 shadow-lg sm:w-72 sm:max-w-none">
             <p className="border-b border-[#e1ebe5] px-2 pb-2 text-sm font-semibold text-slate-800">
               {labelByLang[language].notificationDropdownTitle}
             </p>
@@ -472,7 +474,7 @@ export const DashboardLayout = () => {
 
                   <NotificationsDropdown />
 
-                  <div className="relative" ref={userMenuRef}>
+                  <div className="relative" ref={mobileUserMenuRef}>
                     <button
                       type="button"
                       className="rounded-lg p-2 hover:bg-slate-100"
@@ -531,41 +533,42 @@ export const DashboardLayout = () => {
                 {roleLabel} {labelByLang[language].panel}
               </p>
 
-              <div className="min-w-0 lg:flex-1">
-                <select
-                  value={branch}
-                  onChange={(e) => setBranch(e.target.value)}
-                  disabled={isBranchLoading || isBranchLocked}
-                  className={`w-full rounded-xl border border-[#2f6350] bg-white ${isAgency ? "px-3 py-1.5 text-sm" : "px-4 py-2 text-sm"} text-slate-700 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500`}
+              <div className="grid min-w-0 grid-cols-2 items-center gap-2 lg:flex lg:flex-1">
+                <div className="min-w-0 lg:flex-1">
+                  <select
+                    value={branch}
+                    onChange={(e) => setBranch(e.target.value)}
+                    disabled={isBranchLoading || isBranchLocked}
+                    className={`w-full rounded-xl border border-[#2f6350] bg-white ${isAgency ? "px-3 py-1.5 text-sm" : "px-4 py-2 text-sm"} text-slate-700 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500`}
+                  >
+                    {isBranchLoading ? (
+                      <option>Loading...</option>
+                    ) : (
+                      branchOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <label
+                  className={`flex min-w-0 items-center gap-2 rounded-xl border border-[#2f6350] bg-white px-3 ${isAgency ? "py-1.5" : "py-2"} lg:ml-2 lg:mt-0 lg:w-[360px] lg:flex-none xl:w-[420px]`}
                 >
-                  {isBranchLoading ? (
-                    <option>Loading...</option>
-                  ) : (
-                    branchOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  <Search size={17} className="shrink-0 text-slate-500" />
+                  <input
+                    className="w-full min-w-0 border-none bg-transparent text-sm outline-none"
+                    placeholder={labelByLang[language].searchUsers}
+                  />
+                </label>
               </div>
-
-              <label
-                className={`flex w-full items-center gap-2 rounded-xl border border-[#2f6350] bg-white px-3 ${isAgency ? "py-1.5" : "py-2"} lg:ml-2 lg:mt-0 lg:w-[360px] lg:flex-none xl:w-[420px]`}
-              >
-                <Search size={17} className="text-slate-500" />
-                <input
-                  className="w-full border-none bg-transparent text-sm outline-none"
-                  placeholder={labelByLang[language].searchUsers}
-                />
-              </label>
-
               <div className="hidden w-full shrink-0 items-center justify-end gap-2 pt-1 text-slate-700 sm:gap-3 lg:ml-2 lg:flex lg:w-auto lg:pt-0">
                 <LanguagePicker />
 
                 <NotificationsDropdown />
 
-                <div className="relative" ref={userMenuRef}>
+                <div className="relative" ref={desktopUserMenuRef}>
                   <button
                     type="button"
                     className="rounded-lg p-2 hover:bg-slate-100"
@@ -637,6 +640,15 @@ export const DashboardLayout = () => {
     </div>
   );
 };
+
+
+
+
+
+
+
+
+
 
 
 

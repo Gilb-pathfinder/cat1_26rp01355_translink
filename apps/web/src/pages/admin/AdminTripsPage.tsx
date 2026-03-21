@@ -270,7 +270,7 @@ export default function AdminTripsPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">Trip Management</h2>
           <p className="text-sm text-[var(--muted)]">Create, edit, and delete trips across all agencies.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
             value={selectedPreset}
             onChange={(e) => {
@@ -428,3 +428,4 @@ export default function AdminTripsPage() {
     </div>
   );
 }
+

@@ -144,7 +144,7 @@ export default function StaffReportsPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">Staff Reports</h2>
           <p className="text-sm text-[var(--muted)]">Live reporting on boardings, route activity, and station performance.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
             value={selectedPreset}
             onChange={(e) => {
@@ -291,3 +291,4 @@ export default function StaffReportsPage() {
     </div>
   );
 }
+

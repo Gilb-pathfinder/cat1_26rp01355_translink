@@ -110,7 +110,7 @@ export default function StaffLogsPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">Boarding Logs</h2>
           <p className="text-sm text-[var(--muted)]">Review recent passenger checks and boarding outcomes.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
             value={selectedPreset}
             onChange={(e) => {
@@ -185,3 +185,4 @@ export default function StaffLogsPage() {
     </div>
   );
 }
+

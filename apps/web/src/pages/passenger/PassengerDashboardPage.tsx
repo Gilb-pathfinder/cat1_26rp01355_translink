@@ -127,7 +127,7 @@ export default function PassengerDashboardPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">Passenger Dashboard</h2>
           <p className="text-sm text-[var(--muted)]">Live overview of your bookings, payments, and upcoming travel.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
             value={selectedPreset}
             onChange={(e) => {
@@ -315,3 +315,4 @@ export default function PassengerDashboardPage() {
     </div>
   );
 }
+

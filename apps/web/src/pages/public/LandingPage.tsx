@@ -216,6 +216,9 @@ export default function LandingPage() {
               <Link to="/book">
                 <Button className="rounded-lg px-4 py-2.5 text-sm">Book Ticket</Button>
               </Link>
+              <Link to="/auth/login" className="sm:hidden">
+                <Button variant="outline" className="rounded-lg border-[#cedad2] bg-white/90 px-4 py-2.5 text-sm">Get Started</Button>
+              </Link>
               <Link to="/how-it-works">
                 <Button variant="outline" className="rounded-lg border-[#cedad2] bg-white/90 px-4 py-2.5 text-sm">How It Works</Button>
               </Link>
@@ -226,7 +229,7 @@ export default function LandingPage() {
             </Link>
           </div>
           <div className="absolute right-3 top-3 cursor-pointer sm:right-4 sm:top-4 md:right-6 md:top-5">
-            <div className="inline-flex items-center gap-1.5 rounded-2xl border border-white/70 bg-white/80 px-2 py-1.5 shadow-[0_14px_40px_rgba(15,23,42,0.14)] backdrop-blur-sm">
+            <div className="inline-flex min-w-[176px] items-center justify-between gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-1.5 shadow-[0_14px_40px_rgba(15,23,42,0.14)] backdrop-blur-sm sm:min-w-0 sm:justify-start sm:gap-1.5 sm:px-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-sm">
                 <Bot size={16} />
               </div>
@@ -326,6 +329,9 @@ export default function LandingPage() {
     </div>
   );
 }
+
+
+
 
 
 

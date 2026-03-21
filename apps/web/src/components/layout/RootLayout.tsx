@@ -54,7 +54,7 @@ export const RootLayout = () => {
             {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           <Link to="/" className="flex min-w-0 items-center gap-2">
-            <img src="/images/logoo2.png" alt="TransLink logo" className="h-8 w-auto sm:h-10 lg:h-12" />
+            <img src="/images/logoo2.png" alt="TransLink logo" className="h-10 w-auto sm:h-10 lg:h-12" />
             <span className="truncate text-base font-extrabold text-[var(--primary)] sm:text-lg lg:text-xl">TransLink Rwanda</span>
           </Link>
           <nav className="hidden gap-6 md:flex">
@@ -122,3 +122,4 @@ export const RootLayout = () => {
     </div>
   );
 };
+

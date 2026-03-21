@@ -185,7 +185,7 @@ export default function AgencyFleetPage() {
           <h2 className="text-3xl font-extrabold text-slate-900">Fleet Management</h2>
           <p className="text-sm text-[var(--muted)]">Manage buses and assigned drivers in one place.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
             value={selectedPreset}
             onChange={(e) => {
@@ -196,7 +196,7 @@ export default function AgencyFleetPage() {
               setFromDate(nextRange.from);
               setToDate(nextRange.to);
             }}
-            className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none"
+            className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm"
           >
             {datePresets.map((preset) => (
               <option key={preset} value={preset}>{preset}</option>
@@ -209,7 +209,7 @@ export default function AgencyFleetPage() {
               setSelectedPreset("Custom range");
               setFromDate(e.target.value);
             }}
-            className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none"
+            className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm"
           />
           <input
             type="date"
@@ -219,9 +219,9 @@ export default function AgencyFleetPage() {
               setSelectedPreset("Custom range");
               setToDate(e.target.value);
             }}
-            className="rounded-md border border-[#d7e3db] bg-white px-3 py-2 text-sm text-slate-700 outline-none"
+            className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm"
           />
-          <Button type="button" onClick={() => setShowForm(true)}>Add Bus</Button>
+          <Button type="button" className="h-10 px-2 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm" onClick={() => setShowForm(true)}>Add Bus</Button>
         </div>
       </div>
 
@@ -372,3 +372,5 @@ export default function AgencyFleetPage() {
     </div>
   );
 }
+
+
