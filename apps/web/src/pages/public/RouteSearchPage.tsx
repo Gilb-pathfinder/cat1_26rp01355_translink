@@ -22,10 +22,6 @@ type AgencyOption = {
   name: string;
 };
 
-type RouteOption = {
-  origin: string;
-  destination: string;
-};
 
 const normalizeRouteResult = (value: unknown): RouteResult | null => {
   if (!value || typeof value !== "object") return null;
@@ -61,20 +57,6 @@ const normalizeAgencyNames = (value: unknown): string[] => {
     .sort((a, b) => a.localeCompare(b));
 };
 
-const normalizeCityOptions = (value: unknown): string[] => {
-  if (!Array.isArray(value)) return [];
-  return Array.from(
-    new Set(
-      value.flatMap((route) => {
-        if (!route || typeof route !== "object") return [];
-        const item = route as Partial<RouteOption>;
-        return [item.origin, item.destination].filter(
-          (city): city is string => typeof city === "string" && city.length > 0
-        );
-      })
-    )
-  ).sort((a, b) => a.localeCompare(b));
-};
 
 const toTimeLabel = (value: string) =>
   new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -103,22 +85,11 @@ export default function RouteSearchPage() {
   const [results, setResults] = useState<RouteResult[]>([]);
   const [allTrips, setAllTrips] = useState<RouteResult[]>([]);
   const [agencyOptions, setAgencyOptions] = useState<string[]>([]);
-  const [routeOptions, setRouteOptions] = useState<string[]>([]);
   const [origin, setOrigin] = useState(searchParams.get("origin") || "");
   const [destination, setDestination] = useState(searchParams.get("destination") || "");
   const [travelDate, setTravelDate] = useState(searchParams.get("date") || today);
   const [busCompany, setBusCompany] = useState(searchParams.get("company") || "");
   const [departure, setDeparture] = useState(searchParams.get("departure") || "");
-
-  const cityOptions = useMemo(
-    () =>
-      routeOptions.length > 0
-        ? routeOptions
-        : Array.from(
-            new Set(allTrips.flatMap((trip) => [trip.origin, trip.destination]).filter(Boolean))
-          ).sort((a, b) => a.localeCompare(b)),
-    [routeOptions, allTrips]
-  );
 
   const busCompanies = useMemo(
     () =>
@@ -129,6 +100,38 @@ export default function RouteSearchPage() {
   );
 
   const hasSingleCompany = busCompanies.length === 1;
+
+  const companyTrips = useMemo(
+    () => allTrips.filter((trip) => (busCompany ? trip.company === busCompany : true)),
+    [allTrips, busCompany]
+  );
+
+
+  const originOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          companyTrips
+            .filter((trip) => (destination ? trip.destination === destination : true))
+            .map((trip) => trip.origin)
+            .filter(Boolean)
+        )
+      ).sort((a, b) => a.localeCompare(b)),
+    [companyTrips, destination]
+  );
+
+  const destinationOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          companyTrips
+            .filter((trip) => (origin ? trip.origin === origin : true))
+            .map((trip) => trip.destination)
+            .filter(Boolean)
+        )
+      ).sort((a, b) => a.localeCompare(b)),
+    [companyTrips, origin]
+  );
 
   const departureOptions = useMemo(() => {
     return Array.from(
@@ -176,18 +179,15 @@ export default function RouteSearchPage() {
     const loadFilterData = async () => {
       setIsLoadingFilters(true);
       try {
-        const [tripsResponse, agenciesResponse, routeOptionsResponse] = await Promise.all([
+        const [tripsResponse, agenciesResponse] = await Promise.all([
           api.get<RouteResult[]>("/public/routes"),
-          api.get<AgencyOption[]>("/public/agencies"),
-          api.get<RouteOption[]>("/public/route-options")
+          api.get<AgencyOption[]>("/public/agencies")
         ]);
         setAllTrips(normalizeRouteResults(tripsResponse.data));
         setAgencyOptions(normalizeAgencyNames(agenciesResponse.data));
-        setRouteOptions(normalizeCityOptions(routeOptionsResponse.data));
       } catch {
         setAllTrips([]);
         setAgencyOptions([]);
-        setRouteOptions([]);
       } finally {
         setIsLoadingFilters(false);
       }
@@ -205,13 +205,13 @@ export default function RouteSearchPage() {
   }, []);
 
   useEffect(() => {
-    if (origin && !cityOptions.includes(origin)) {
+    if (origin && !originOptions.includes(origin)) {
       setOrigin("");
     }
-    if (destination && !cityOptions.includes(destination)) {
+    if (destination && !destinationOptions.includes(destination)) {
       setDestination("");
     }
-  }, [cityOptions, origin, destination]);
+  }, [originOptions, destinationOptions, origin, destination]);
 
   useEffect(() => {
     if (departure && !departureOptions.includes(departure)) {
@@ -253,7 +253,7 @@ export default function RouteSearchPage() {
           </select>
           <select className="rounded border bg-white p-2 text-slate-700" value={origin} onChange={(e) => setOrigin(e.target.value)}>
             <option value="">Origin</option>
-            {cityOptions
+            {originOptions
               .filter((city) => city !== destination)
               .map((city) => (
               <option key={`origin-${city}`} value={city}>
@@ -263,7 +263,7 @@ export default function RouteSearchPage() {
           </select>
           <select className="rounded border bg-white p-2 text-slate-700" value={destination} onChange={(e) => setDestination(e.target.value)}>
             <option value="">Destination</option>
-            {cityOptions
+            {destinationOptions
               .filter((city) => city !== origin)
               .map((city) => (
               <option key={`dest-${city}`} value={city}>
