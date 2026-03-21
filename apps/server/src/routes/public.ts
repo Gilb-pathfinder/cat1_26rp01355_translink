@@ -258,12 +258,24 @@ router.get("/route-options", async (_req, res) => {
     },
     select: {
       origin: true,
-      destination: true
+      destination: true,
+      agency: {
+        select: {
+          name: true,
+          agencyName: true
+        }
+      }
     },
     orderBy: [{ origin: "asc" }, { destination: "asc" }]
   });
 
-  return res.json(routes);
+  return res.json(
+    routes.map((route) => ({
+      origin: route.origin,
+      destination: route.destination,
+      company: route.agency.agencyName || route.agency.name
+    }))
+  );
 });
 
 router.get("/landing", async (_req, res) => {
