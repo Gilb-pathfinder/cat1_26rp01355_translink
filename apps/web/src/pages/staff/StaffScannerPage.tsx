@@ -180,6 +180,79 @@ export default function StaffScannerPage() {
     });
   };
 
+  const waitForVideoReady = async (video: HTMLVideoElement) => {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        cleanup();
+        reject(new Error("Camera preview did not start."));
+      }, 2500);
+
+      const handleReady = () => {
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+          cleanup();
+          resolve();
+        }
+      };
+
+      const cleanup = () => {
+        window.clearTimeout(timeout);
+        video.removeEventListener("loadedmetadata", handleReady);
+        video.removeEventListener("loadeddata", handleReady);
+        video.removeEventListener("canplay", handleReady);
+      };
+
+      video.addEventListener("loadedmetadata", handleReady);
+      video.addEventListener("loadeddata", handleReady);
+      video.addEventListener("canplay", handleReady);
+      handleReady();
+    });
+  };
+
+  const openCameraStream = async () => {
+    const video = videoRef.current;
+    if (!video) throw new Error("Camera view is not ready.");
+
+    const candidates: MediaStreamConstraints[] = [
+      {
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      },
+      {
+        video: {
+          facingMode: "environment"
+        },
+        audio: false
+      },
+      {
+        video: true,
+        audio: false
+      }
+    ];
+
+    let lastError: unknown = null;
+
+    for (const constraints of candidates) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = stream;
+        await video.play();
+        await waitForVideoReady(video);
+        return stream;
+      } catch (err) {
+        lastError = err;
+        const currentStream = video.srcObject as MediaStream | null;
+        currentStream?.getTracks().forEach((track) => track.stop());
+        video.srcObject = null;
+      }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error("Unable to start camera stream.");
+  };
+
   const handleStartCamera = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Camera access is not supported on this browser.");
@@ -201,19 +274,9 @@ export default function StaffScannerPage() {
 
     try {
       detectorRef.current = new BarcodeDetectorApi({ formats: ["qr_code"] });
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false
-      });
-
+      const stream = await openCameraStream();
       streamRef.current = stream;
       setIsCameraOpen(true);
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-
       setCameraMessage("Point the camera at the passenger QR code.");
     } catch (err: any) {
       stopCamera();
