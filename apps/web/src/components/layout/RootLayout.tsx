@@ -107,6 +107,21 @@ export const RootLayout = () => {
     void loadPlatformSettings();
   }, []);
 
+  useEffect(() => {
+    document.title = platformSettings.platformName;
+
+    const iconHref = platformSettings.logoUrl || "/images/logoo2.png";
+    let iconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
+
+    if (!iconLink) {
+      iconLink = document.createElement("link");
+      iconLink.rel = "icon";
+      document.head.appendChild(iconLink);
+    }
+
+    iconLink.href = iconHref;
+  }, [platformSettings.logoUrl, platformSettings.platformName]);
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-[var(--border)] bg-white/85 backdrop-blur">
@@ -204,3 +219,4 @@ export const RootLayout = () => {
     </div>
   );
 };
+
