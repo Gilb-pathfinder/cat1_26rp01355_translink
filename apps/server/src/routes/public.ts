@@ -161,7 +161,7 @@ router.get("/routes", async (req, res) => {
         origin: origin ? String(origin) : undefined,
         destination: destination ? String(destination) : undefined
       },
-      departureAt: dayStart && dayEnd ? { gte: dayStart, lte: dayEnd } : undefined
+      departureAt: dayStart && dayEnd ? { gte: dayjs(dayStart).isAfter(dayjs()) ? dayStart : dayjs().toDate(), lte: dayEnd } : { gte: dayjs().toDate() }
     },
     include: {
       route: true,
@@ -299,7 +299,7 @@ router.get("/landing", async (_req, res) => {
         route: { status: "ACTIVE" }
       },
       include: { route: true },
-      orderBy: { departureAt: "asc" }
+      orderBy: { departureAt: "desc" }
     })
   ]);
 
@@ -309,9 +309,9 @@ router.get("/landing", async (_req, res) => {
   >();
 
   for (const trip of trips) {
-    const from = trip.route.origin;
-    const to = trip.route.destination;
-    const key = `${from}__${to}`;
+    const from = trip.route.origin.trim();
+    const to = trip.route.destination.trim();
+    const key = `${from.toLowerCase()}__${to.toLowerCase()}`;
     const durationMins = dayjs(trip.arrivalAt).diff(dayjs(trip.departureAt), "minute");
     const current = routeMap.get(key);
 
@@ -334,7 +334,6 @@ router.get("/landing", async (_req, res) => {
   }
 
   const popularRoutes = Array.from(routeMap.values())
-    .sort((a, b) => b.tripCount - a.tripCount)
     .slice(0, 3)
     .map((route) => ({
       from: route.from,
@@ -361,3 +360,4 @@ router.get("/landing", async (_req, res) => {
 });
 
 export default router;
+

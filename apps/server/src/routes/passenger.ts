@@ -77,6 +77,9 @@ router.post("/bookings", async (req, res) => {
   if (!seat || seat.isBooked || seat.tripId !== parsed.data.tripId) {
     return res.status(409).json({ message: "Seat unavailable" });
   }
+  if (new Date(seat.trip.departureAt).getTime() <= Date.now()) {
+    return res.status(409).json({ message: "This trip has already departed." });
+  }
 
   const booking = await prisma.$transaction(async (tx) => {
     await tx.seat.update({
@@ -120,6 +123,9 @@ router.post("/bookings/:bookingId/pay", async (req, res) => {
   }
   if (booking.status === "PAID") {
     return res.status(409).json({ message: "Booking already paid." });
+  }
+  if (new Date(booking.trip.departureAt).getTime() <= Date.now()) {
+    return res.status(409).json({ message: "This trip has already departed." });
   }
 
   const existingPayment = await prisma.payment.findUnique({ where: { bookingId: booking.id } });
@@ -189,6 +195,4 @@ router.get("/tracking/:bookingId", async (req, res) => {
 });
 
 export default router;
-
-
 

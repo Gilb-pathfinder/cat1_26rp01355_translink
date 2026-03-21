@@ -507,7 +507,7 @@ export default function LandingPage() {
           ) : agencies.length === 0 ? (
             <p className="mt-4 text-sm text-[var(--muted)]">No approved agencies available yet.</p>
           ) : (
-            <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
               {agencies.map((agency) => (
                 <article key={agency.id} className="rounded-lg border border-[#d4dfd7] bg-[#fbfdfc] p-3">
                   <div className="flex items-start gap-3">
@@ -552,3 +552,4 @@ export default function LandingPage() {
     </div>
   );
 }
+

@@ -10,21 +10,18 @@ const navItemsByLang: Record<string, { to: string; label: string }[]> = {
   en: [
     { to: "/", label: "Home" },
     { to: "/routes", label: "Routes" },
-    { to: "/track-bus", label: "Track Bus" },
     { to: "/help", label: "Help" },
     { to: "/book", label: "Book Ticket" }
   ],
   rw: [
     { to: "/", label: "Urugo" },
     { to: "/routes", label: "Inzira" },
-    { to: "/track-bus", label: "Gukurikirana Bisi" },
     { to: "/help", label: "Ubufasha" },
     { to: "/book", label: "Bika Tike" }
   ],
   fr: [
     { to: "/", label: "Accueil" },
     { to: "/routes", label: "Itineraires" },
-    { to: "/track-bus", label: "Suivre le bus" },
     { to: "/help", label: "Aide" },
     { to: "/book", label: "Reserver un ticket" }
   ]

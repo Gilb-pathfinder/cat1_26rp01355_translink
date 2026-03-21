@@ -30,15 +30,15 @@ const getDisplayStatus = (ticket: TicketRow) => {
   if (ticket.status === "USED") return "USED";
   if (ticket.status === "CANCELLED") return "CANCELLED";
   if (ticket.status === "PENDING") return "PENDING";
-  if (ticket.status === "PAID" && new Date(ticket.trip.departureAt).getTime() < Date.now()) return "EXPIRED";
-  if (ticket.status === "PAID") return "VALID";
+
+  if (ticket.status === "PAID") return "PAID";
   return ticket.status;
 };
 
 const getStatusClassName = (status: string) => {
-  if (status === "VALID") return "bg-emerald-100 text-emerald-700 border-emerald-200";
+  if (status === "PAID") return "bg-emerald-100 text-emerald-700 border-emerald-200";
   if (status === "USED") return "bg-slate-200 text-slate-700 border-slate-300";
-  if (status === "EXPIRED") return "bg-amber-100 text-amber-800 border-amber-200";
+
   if (status === "CANCELLED") return "bg-red-100 text-red-700 border-red-200";
   return "bg-blue-100 text-blue-700 border-blue-200";
 };
@@ -118,11 +118,11 @@ export default function PassengerTicketsPage() {
   }, [activeFrom, activeTo, tickets]);
 
   const stats = useMemo(() => {
-    const validTickets = filteredTickets.filter((ticket) => getDisplayStatus(ticket) === "VALID").length;
+    const paidTickets = filteredTickets.filter((ticket) => getDisplayStatus(ticket) === "PAID").length;
     const paidAmount = filteredTickets.reduce((sum, ticket) => sum + (ticket.payment?.amount || 0), 0);
     return {
       total: filteredTickets.length,
-      valid: validTickets,
+      paid: paidTickets,
       spent: paidAmount
     };
   }, [filteredTickets]);
@@ -148,7 +148,7 @@ export default function PassengerTicketsPage() {
 
       <div className="grid grid-cols-3 gap-2">
         <Stat label="Tickets In Range" value={isLoading ? "..." : String(stats.total)} compact className="min-w-0" />
-        <Stat label="Valid Tickets" value={isLoading ? "..." : String(stats.valid)} compact className="min-w-0" />
+        <Stat label="Paid Tickets" value={isLoading ? "..." : String(stats.paid)} compact className="min-w-0" />
         <Stat label="Paid Amount" value={isLoading ? "..." : `RWF ${stats.spent.toLocaleString()}`} compact className="min-w-0 break-words" />
       </div>
 
@@ -262,5 +262,6 @@ export default function PassengerTicketsPage() {
     </div>
   );
 }
+
 
 

@@ -9,7 +9,6 @@ import SeatSelectionPage from "@/pages/public/SeatSelectionPage";
 import PassengerInfoPage from "@/pages/public/PassengerInfoPage";
 import PaymentPage from "@/pages/public/PaymentPage";
 import TicketConfirmationPage from "@/pages/public/TicketConfirmationPage";
-import LiveBusTrackingPage from "@/pages/public/LiveBusTrackingPage";
 import HowItWorksPage from "@/pages/public/HowItWorksPage";
 import HelpPage from "@/pages/public/HelpPage";
 
@@ -62,7 +61,6 @@ export const AppRoutes = () => {
         <Route path="/passenger-info" element={<PassengerInfoPage />} />
         <Route path="/payment" element={<PaymentPage />} />
         <Route path="/ticket-confirmation" element={<TicketConfirmationPage />} />
-        <Route path="/track-bus" element={<LiveBusTrackingPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/auth/login" element={<LoginPage />} />
@@ -125,8 +123,4 @@ export const AppRoutes = () => {
     </Routes>
   );
 };
-
-
-
-
 
