@@ -4,6 +4,7 @@ import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PublicFooter } from "@/components/layout/PublicFooter";
 import { useLanguage } from "@/context/LanguageProvider";
+import { api } from "@/services/api";
 
 const navItemsByLang: Record<string, { to: string; label: string }[]> = {
   en: [
@@ -29,16 +30,82 @@ const navItemsByLang: Record<string, { to: string; label: string }[]> = {
   ]
 };
 
+type PublicPlatformSettings = {
+  platformName: string;
+  logoUrl: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroBackgroundImageUrl: string;
+  supportEmail: string;
+  supportPhone: string;
+  supportWhatsapp: string;
+  contactAddress: string;
+  defaultCurrency: string;
+  defaultCountry: string;
+  defaultCity: string;
+  appStoreUrl: string;
+  playStoreUrl: string;
+  aboutPageUrl: string;
+  blogUrl: string;
+  faqUrl: string;
+  supportPageUrl: string;
+  assistantBadge: string;
+  assistantTitle: string;
+  assistantPanelTitle: string;
+  assistantPlaceholder: string;
+};
+
+const defaultPlatformSettings: PublicPlatformSettings = {
+  platformName: "TransLink Rwanda",
+  logoUrl: "",
+  heroEyebrow: "Smart Online Bus Ticketing System",
+  heroTitle: "Travel Across Rwanda Easily",
+  heroSubtitle: "Book your bus ticket in seconds with TransLink Rwanda.",
+  heroBackgroundImageUrl: "",
+  supportEmail: "support@translink.rw",
+  supportPhone: "+250 788 123 456",
+  supportWhatsapp: "+250 788 123 456",
+  contactAddress: "Kigali, Rwanda",
+  defaultCurrency: "RWF",
+  defaultCountry: "Rwanda",
+  defaultCity: "Kigali",
+  appStoreUrl: "",
+  playStoreUrl: "",
+  aboutPageUrl: "/about",
+  blogUrl: "/blog",
+  faqUrl: "/help",
+  supportPageUrl: "/help",
+  assistantBadge: "AI Powered",
+  assistantTitle: "Smart booking assistant",
+  assistantPanelTitle: "Smart trip help",
+  assistantPlaceholder: "Ask about routes, seats, or payment"
+};
+
 export const RootLayout = () => {
   const { pathname } = useLocation();
   const isHomePage = pathname === "/";
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { language } = useLanguage();
   const navItems = navItemsByLang[language] ?? navItemsByLang.en;
+  const [platformSettings, setPlatformSettings] = useState<PublicPlatformSettings>(defaultPlatformSettings);
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const loadPlatformSettings = async () => {
+      try {
+        const response = await api.get<PublicPlatformSettings>("/public/platform-settings");
+        setPlatformSettings({ ...defaultPlatformSettings, ...response.data });
+      } catch {
+        setPlatformSettings(defaultPlatformSettings);
+      }
+    };
+
+    void loadPlatformSettings();
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -54,8 +121,8 @@ export const RootLayout = () => {
             {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           <Link to="/" className="flex min-w-0 items-center gap-2">
-            <img src="/images/logoo2.png" alt="TransLink logo" className="h-10 w-auto sm:h-10 lg:h-12" />
-            <span className="truncate text-base font-extrabold text-[var(--primary)] sm:text-lg lg:text-xl">TransLink Rwanda</span>
+            <img src={platformSettings.logoUrl || "/images/logoo2.png"} alt="TransLink logo" className="h-10 w-auto sm:h-10 lg:h-12" />
+            <span className="truncate text-base font-extrabold text-[var(--primary)] sm:text-lg lg:text-xl">{platformSettings.platformName}</span>
           </Link>
           <nav className="hidden gap-6 md:flex">
             {navItems.map((item) => (
@@ -118,8 +185,22 @@ export const RootLayout = () => {
       <main className={isHomePage ? "w-full flex-1" : "mx-auto w-full max-w-7xl flex-1 px-4 py-6"}>
         <Outlet />
       </main>
-      <PublicFooter />
+      <PublicFooter
+        platformName={platformSettings.platformName}
+        logoUrl={platformSettings.logoUrl}
+        supportEmail={platformSettings.supportEmail}
+        supportPhone={platformSettings.supportPhone}
+        supportWhatsapp={platformSettings.supportWhatsapp}
+        contactAddress={platformSettings.contactAddress}
+        defaultCity={platformSettings.defaultCity}
+        defaultCountry={platformSettings.defaultCountry}
+        appStoreUrl={platformSettings.appStoreUrl}
+        playStoreUrl={platformSettings.playStoreUrl}
+        aboutPageUrl={platformSettings.aboutPageUrl}
+        blogUrl={platformSettings.blogUrl}
+        faqUrl={platformSettings.faqUrl}
+        supportPageUrl={platformSettings.supportPageUrl}
+      />
     </div>
   );
 };
-

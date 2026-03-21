@@ -38,10 +38,62 @@ type LandingData = {
   defaultSearch: { origin: string; destination: string } | null;
 };
 
+type PublicPlatformSettings = {
+  platformName: string;
+  logoUrl: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroBackgroundImageUrl: string;
+  supportEmail: string;
+  supportPhone: string;
+  supportWhatsapp: string;
+  contactAddress: string;
+  defaultCurrency: string;
+  defaultCountry: string;
+  defaultCity: string;
+  appStoreUrl: string;
+  playStoreUrl: string;
+  aboutPageUrl: string;
+  blogUrl: string;
+  faqUrl: string;
+  supportPageUrl: string;
+  assistantBadge: string;
+  assistantTitle: string;
+  assistantPanelTitle: string;
+  assistantPlaceholder: string;
+};
+
 type AssistantMessage = {
   id: string;
   role: "assistant" | "user";
   text: string;
+};
+
+const defaultPlatformSettings: PublicPlatformSettings = {
+  platformName: "TransLink Rwanda",
+  logoUrl: "",
+  heroEyebrow: "Smart Online Bus Ticketing System",
+  heroTitle: "Travel Across Rwanda Easily",
+  heroSubtitle: "Book your bus ticket in seconds with TransLink Rwanda.",
+  heroBackgroundImageUrl: "",
+  supportEmail: "support@translink.rw",
+  supportPhone: "+250 788 123 456",
+  supportWhatsapp: "+250 788 123 456",
+  contactAddress: "Kigali, Rwanda",
+  defaultCurrency: "RWF",
+  defaultCountry: "Rwanda",
+  defaultCity: "Kigali",
+  appStoreUrl: "",
+  playStoreUrl: "",
+  aboutPageUrl: "/about",
+  blogUrl: "/blog",
+  faqUrl: "/help",
+  supportPageUrl: "/help",
+  assistantBadge: "AI Powered",
+  assistantTitle: "Smart booking assistant",
+  assistantPanelTitle: "Smart trip help",
+  assistantPlaceholder: "Ask about routes, seats, or payment"
 };
 
 const normalizeLandingRoute = (value: unknown): LandingRoute | null => {
@@ -122,6 +174,7 @@ export default function LandingPage() {
   const travelDate = today;
   const passengers = 1;
   const [agencies, setAgencies] = useState<AgencyCard[]>([]);
+  const [platformSettings, setPlatformSettings] = useState<PublicPlatformSettings>(defaultPlatformSettings);
   const [slideIndex, setSlideIndex] = useState(0);
   const [isLoadingLanding, setIsLoadingLanding] = useState(true);
   const [isLoadingAgencies, setIsLoadingAgencies] = useState(true);
@@ -262,50 +315,62 @@ export default function LandingPage() {
       }
     };
 
+    const loadPlatformSettings = async () => {
+      try {
+        const response = await api.get<PublicPlatformSettings>("/public/platform-settings");
+        setPlatformSettings({ ...defaultPlatformSettings, ...response.data });
+      } catch {
+        setPlatformSettings(defaultPlatformSettings);
+      }
+    };
+
     void loadLanding();
     void loadAgencies();
+    void loadPlatformSettings();
   }, []);
 
   return (
     <div className="space-y-0 pb-0">
-      <section className="relative overflow-visible border border-[#d4dfd7] min-[380px]:min-h-[360px] lg:min-h-[320px]">
+      <section className="relative overflow-x-clip overflow-y-visible border border-[#d4dfd7] min-[380px]:min-h-[360px] lg:min-h-[320px]">
         <div
           className="tl-hero-motion absolute inset-0"
-          style={{ backgroundImage: "linear-gradient(90deg, rgba(246,251,248,0.82) 0%, rgba(246,251,248,0.68) 34%, rgba(246,251,248,0.28) 62%, rgba(15,23,42,0.08) 100%), url('/images/bdbg.png')" }}
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(246,251,248,0.82) 0%, rgba(246,251,248,0.68) 34%, rgba(246,251,248,0.28) 62%, rgba(15,23,42,0.08) 100%), url('${platformSettings.heroBackgroundImageUrl || "/images/bdbg.png"}')`
+          }}
         />
         <div className="relative z-10 px-3 py-3.5 sm:px-4 sm:py-4 md:px-4 md:py-3.5">
           <div className="flex min-h-[280px] flex-col justify-between gap-3 sm:min-h-[310px] md:min-h-[320px] md:flex-row md:items-start">
             <div className="max-w-xl pr-0 md:pr-24">
-            <p className="text-xs font-semibold leading-tight text-[var(--primary)] sm:text-sm">Smart Online Bus Ticketing System</p>
-            <h1 className="mt-1.5 max-w-[12ch] text-3xl font-extrabold leading-[0.95] text-slate-900 sm:max-w-none sm:text-4xl lg:text-4xl xl:text-5xl">Travel Across Rwanda Easily</h1>
-            <div className="mt-2 inline-block max-w-lg rounded-2xl bg-white/72 px-3 py-2 shadow-[0_10px_30px_rgba(15,23,42,0.08)] backdrop-blur-[2px] sm:px-4">
-              <p className="text-base leading-6 text-slate-800 lg:text-base xl:text-lg">Book your bus ticket in seconds with TransLink Rwanda.</p>
-              <ul className="mt-3 space-y-1.5 text-sm text-slate-800 lg:text-sm xl:text-base">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-[var(--primary)]" />
-                  Real-time seat availability
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-[var(--primary)]" />
-                  Secure payment (MoMo / Cards)
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-[var(--primary)]" />
-                  Track your trip live
-                </li>
-              </ul>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link to="/book">
-                <Button className="rounded-lg px-4 py-2.5 text-sm">Book Ticket</Button>
-              </Link>
-              <Link to="/auth/login" className="sm:hidden">
-                <Button variant="outline" className="rounded-lg border-[#cedad2] bg-white/90 px-4 py-2.5 text-sm">Get Started</Button>
-              </Link>
-              <Link to="/how-it-works">
-                <Button variant="outline" className="rounded-lg border-[#cedad2] bg-white/90 px-4 py-2.5 text-sm">How It Works</Button>
-              </Link>
-            </div>
+              <p className="text-xs font-semibold leading-tight text-[var(--primary)] sm:text-sm">{platformSettings.heroEyebrow}</p>
+              <h1 className="mt-1.5 max-w-[12ch] text-3xl font-extrabold leading-[0.95] text-slate-900 sm:max-w-none sm:text-4xl lg:text-4xl xl:text-5xl">{platformSettings.heroTitle}</h1>
+              <div className="mt-2 inline-block max-w-lg rounded-2xl bg-white/72 px-3 py-2 shadow-[0_10px_30px_rgba(15,23,42,0.08)] backdrop-blur-[2px] sm:px-4">
+                <p className="text-base leading-6 text-slate-800 lg:text-base xl:text-lg">{platformSettings.heroSubtitle}</p>
+                <ul className="mt-3 space-y-1.5 text-sm text-slate-800 lg:text-sm xl:text-base">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                    Real-time seat availability
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                    Secure payment (MoMo / Cards)
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                    Track your trip live
+                  </li>
+                </ul>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link to="/book">
+                  <Button className="rounded-lg px-4 py-2.5 text-sm">Book Ticket</Button>
+                </Link>
+                <Link to="/auth/login" className="sm:hidden">
+                  <Button variant="outline" className="rounded-lg border-[#cedad2] bg-white/90 px-4 py-2.5 text-sm">Get Started</Button>
+                </Link>
+                <Link to="/how-it-works">
+                  <Button variant="outline" className="rounded-lg border-[#cedad2] bg-white/90 px-4 py-2.5 text-sm">How It Works</Button>
+                </Link>
+              </div>
             </div>
             <Link to="/book" className="hidden self-start md:absolute md:bottom-6 md:right-6 md:block">
               <Button className="rounded-lg border border-[#ffffff] px-4 py-2 text-sm">Buy Ticket</Button>
@@ -328,9 +393,9 @@ export default function LandingPage() {
                   <BrainCircuit size={14} />
                 </span>
               </div>
-              <div className="hidden sm:block max-w-[160px]">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">AI Powered</p>
-                <p className="text-xs font-semibold leading-tight text-slate-900">Smart booking assistant</p>
+              <div className="hidden max-w-[160px] sm:block">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">{platformSettings.assistantBadge}</p>
+                <p className="text-xs font-semibold leading-tight text-slate-900">{platformSettings.assistantTitle}</p>
               </div>
             </button>
             {isAssistantOpen && (
@@ -338,7 +403,7 @@ export default function LandingPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking Assistant</p>
-                    <h3 className="text-base font-bold text-slate-900">Smart trip help</h3>
+                    <h3 className="text-base font-bold text-slate-900">{platformSettings.assistantPanelTitle}</h3>
                   </div>
                   <button
                     type="button"
@@ -396,7 +461,7 @@ export default function LandingPage() {
                         handleAssistantSend();
                       }
                     }}
-                    placeholder="Ask about routes, seats, or payment"
+                    placeholder={platformSettings.assistantPlaceholder}
                     className="min-w-0 flex-1 rounded-2xl border border-[#d4dfd7] bg-white px-3 py-2 text-sm outline-none"
                   />
                   <Button className="shrink-0 px-3" onClick={handleAssistantSend}>
@@ -409,7 +474,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-
       <section className="grid gap-3 lg:grid-cols-[1.2fr_0.95fr]">
         <Card className="!rounded-none border-[#d4dfd7] bg-white/95 p-3.5 sm:p-4">
           <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">Popular Routes</h2>
@@ -421,13 +485,13 @@ export default function LandingPage() {
             <div className="mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
               {popularRoutes.map((route) => (
                 <article key={`${route.from}-${route.to}`} className="rounded-lg border border-[#d4dfd7] bg-[#fbfdfc] p-2.5">
-                <p className="font-bold text-slate-900">
-                  {route.from} to {route.to}
-                </p>
-                <p className="mt-1 text-sm font-semibold text-slate-700">{route.price}</p>
-                <Button className="mt-2 h-8 rounded-md px-3 text-xs" onClick={() => handleRouteSearch(route.from, route.to)}>
-                  View Buses
-                </Button>
+                  <p className="font-bold text-slate-900">
+                    {route.from} to {route.to}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-slate-700">{route.price}</p>
+                  <Button className="mt-2 h-8 rounded-md px-3 text-xs" onClick={() => handleRouteSearch(route.from, route.to)}>
+                    View Buses
+                  </Button>
                 </article>
               ))}
             </div>
@@ -488,13 +552,3 @@ export default function LandingPage() {
     </div>
   );
 }
-
-
-
-
-
-
-
-
-
-

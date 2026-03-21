@@ -1,4 +1,4 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
@@ -68,6 +68,195 @@ const tripUpdateSchema = z.object({
   seatCapacity: z.coerce.number().int().min(1).optional(),
   status: z.string().optional()
 });
+const adminSettingsSchema = z.object({
+  platformName: z.string().min(2),
+  logoUrl: z.string().url().optional().or(z.literal("")),
+  heroEyebrow: z.string().min(2),
+  heroTitle: z.string().min(2),
+  heroSubtitle: z.string().min(2),
+  heroBackgroundImageUrl: z.string().url().optional().or(z.literal("")),
+  supportEmail: z.string().email(),
+  supportPhone: z.string().min(9),
+  supportWhatsapp: z.string().min(9),
+  contactAddress: z.string().min(2),
+  defaultCurrency: z.string().min(2),
+  paymentGateway: z.string().min(2),
+  defaultCountry: z.string().min(2),
+  defaultCity: z.string().min(2),
+  appStoreUrl: z.string().url().optional().or(z.literal("")),
+  playStoreUrl: z.string().url().optional().or(z.literal("")),
+  aboutPageUrl: z.string().min(1),
+  blogUrl: z.string().min(1),
+  faqUrl: z.string().min(1),
+  supportPageUrl: z.string().min(1),
+  assistantBadge: z.string().min(2),
+  assistantTitle: z.string().min(2),
+  assistantPanelTitle: z.string().min(2),
+  assistantPlaceholder: z.string().min(2),
+  qrValidation: z.boolean(),
+  agencyAutoApproval: z.boolean(),
+  bookingWindowDays: z.coerce.number().int().min(1).max(365),
+  maxTicketsPerBooking: z.coerce.number().int().min(1).max(20)
+});
+
+const defaultAdminSettings = {
+  platformName: "TransLink Rwanda",
+  logoUrl: "",
+  heroEyebrow: "Smart Online Bus Ticketing System",
+  heroTitle: "Travel Across Rwanda Easily",
+  heroSubtitle: "Book your bus ticket in seconds with TransLink Rwanda.",
+  heroBackgroundImageUrl: "",
+  supportEmail: "support@translink.rw",
+  supportPhone: "+250 788 123 456",
+  supportWhatsapp: "+250 788 123 456",
+  contactAddress: "Kigali, Rwanda",
+  defaultCurrency: "RWF",
+  paymentGateway: "MoMo + Card",
+  defaultCountry: "Rwanda",
+  defaultCity: "Kigali",
+  appStoreUrl: "",
+  playStoreUrl: "",
+  aboutPageUrl: "/about",
+  blogUrl: "/blog",
+  faqUrl: "/help",
+  supportPageUrl: "/help",
+  assistantBadge: "AI Powered",
+  assistantTitle: "Smart booking assistant",
+  assistantPanelTitle: "Smart trip help",
+  assistantPlaceholder: "Ask about routes, seats, or payment",
+  qrValidation: true,
+  agencyAutoApproval: false,
+  bookingWindowDays: 30,
+  maxTicketsPerBooking: 5
+};
+
+type AdminNotificationItem = {
+  id: string;
+  title: string;
+  detail: string;
+  type: "Action Required" | "Warning" | "Info" | "Update";
+  createdAt: Date;
+  time: string;
+};
+
+const formatNotificationTime = (date: Date) => {
+  const diffMs = Date.now() - date.getTime();
+  const diffMinutes = Math.max(0, Math.floor(diffMs / 60000));
+  if (diffMinutes < 1) return "just now";
+  if (diffMinutes < 60) return `${diffMinutes} min${diffMinutes === 1 ? "" : "s"} ago`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours} hour${diffHours === 1 ? "" : "s"} ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `${diffDays} day${diffDays === 1 ? "" : "s"} ago`;
+};
+
+const buildAdminNotifications = async () => {
+  const now = new Date();
+  const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+  const twoHoursAgo = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const weekStart = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
+
+  const [
+    pendingAgencies,
+    recentPendingPayments,
+    bookingsLastHour,
+    bookingsPrevHour,
+    weeklyPayments,
+    resolvedToday
+  ] = await Promise.all([
+    prisma.agency.findMany({
+      where: { deletedAt: null, status: "PENDING" },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: { id: true, agencyName: true, name: true, createdAt: true }
+    }),
+    prisma.payment.findMany({
+      where: { status: { not: "SUCCESS" } },
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: { id: true, method: true, status: true, createdAt: true }
+    }),
+    prisma.booking.count({
+      where: { createdAt: { gte: oneHourAgo } }
+    }),
+    prisma.booking.count({
+      where: { createdAt: { gte: twoHoursAgo, lt: oneHourAgo } }
+    }),
+    prisma.payment.findMany({
+      where: { status: "SUCCESS", createdAt: { gte: weekStart } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, amount: true, createdAt: true }
+    }),
+    prisma.agency.count({
+      where: { deletedAt: null, status: "APPROVED", updatedAt: { gte: todayStart } }
+    })
+  ]);
+
+  const notifications: AdminNotificationItem[] = pendingAgencies.map((agency) => ({
+    id: `agency-${agency.id}`,
+    title: "New Agency Approval Request",
+    detail: `${agency.agencyName || agency.name} submitted documents for verification.`,
+    type: "Action Required",
+    createdAt: agency.createdAt,
+    time: formatNotificationTime(agency.createdAt)
+  }));
+
+  for (const payment of recentPendingPayments) {
+    notifications.push({
+      id: `payment-${payment.id}`,
+      title: "Payment Gateway Delay",
+      detail: `${payment.method.replace(/_/g, " ")} payment is still ${payment.status.toLowerCase()}.`,
+      type: "Warning",
+      createdAt: payment.createdAt,
+      time: formatNotificationTime(payment.createdAt)
+    });
+  }
+
+  if (bookingsLastHour > 0) {
+    const changePercent =
+      bookingsPrevHour > 0
+        ? Math.round(((bookingsLastHour - bookingsPrevHour) / bookingsPrevHour) * 100)
+        : 100;
+    notifications.push({
+      id: "traffic-bookings",
+      title: "High Traffic Notice",
+      detail:
+        bookingsPrevHour > 0
+          ? `Trip booking volume changed by ${changePercent}% in the last hour.`
+          : `Trip booking volume reached ${bookingsLastHour} bookings in the last hour.`,
+      type: "Info",
+      createdAt: now,
+      time: formatNotificationTime(now)
+    });
+  }
+
+  if (weeklyPayments.length > 0) {
+    const latestWeeklyPayment = weeklyPayments[0];
+    const weeklyRevenue = weeklyPayments.reduce((sum, payment) => sum + payment.amount, 0);
+    notifications.push({
+      id: "weekly-revenue",
+      title: "Weekly Revenue Report Ready",
+      detail: `This week's successful payments total ${Math.round(weeklyRevenue).toLocaleString("en-US")} RWF.`,
+      type: "Update",
+      createdAt: latestWeeklyPayment.createdAt,
+      time: formatNotificationTime(latestWeeklyPayment.createdAt)
+    });
+  }
+
+  const orderedNotifications = notifications
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 20);
+
+  return {
+    notifications: orderedNotifications,
+    stats: {
+      unread: orderedNotifications.length,
+      actionRequired: orderedNotifications.filter((item) => item.type === "Action Required").length,
+      resolvedToday
+    }
+  };
+};
 
 router.get("/dashboard", async (_req, res) => {
   const [users, agencies, trips, bookings, payments] = await Promise.all([
@@ -85,6 +274,40 @@ router.get("/dashboard", async (_req, res) => {
     bookings,
     revenue: payments._sum.amount || 0
   });
+});
+
+router.get("/notifications", async (_req, res) => {
+  const payload = await buildAdminNotifications();
+  return res.json(payload);
+});
+
+router.get("/settings", async (_req, res) => {
+  const record = await prisma.systemSetting.findUnique({
+    where: { key: "admin-settings" }
+  });
+
+  return res.json({
+    ...defaultAdminSettings,
+    ...(record?.value && typeof record.value === "object" ? record.value : {})
+  });
+});
+
+router.put("/settings", async (req, res) => {
+  const parsed = adminSettingsSchema.safeParse(req.body);
+  if (parsed.success === false) {
+    return res.status(400).json(parsed.error.flatten());
+  }
+
+  const settings = await prisma.systemSetting.upsert({
+    where: { key: "admin-settings" },
+    update: { value: parsed.data },
+    create: {
+      key: "admin-settings",
+      value: parsed.data
+    }
+  });
+
+  return res.json(settings.value);
 });
 
 router.get("/agencies", async (_req, res) => {
@@ -788,4 +1011,5 @@ router.get("/monitoring", async (_req, res) => {
 });
 
 export default router;
+
 

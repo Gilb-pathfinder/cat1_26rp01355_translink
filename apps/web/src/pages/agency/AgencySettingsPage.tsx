@@ -31,6 +31,9 @@ const emptyForm: SettingsForm = {
   galleryImages: []
 };
 
+const inputClassName = "rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm";
+const sectionClassName = "space-y-4";
+
 export default function AgencySettingsPage() {
   const [form, setForm] = useState<SettingsForm>(emptyForm);
   const [newImageUrl, setNewImageUrl] = useState("");
@@ -127,54 +130,84 @@ export default function AgencySettingsPage() {
     <div className="space-y-5">
       <div>
         <h2 className="text-3xl font-extrabold text-slate-900">Agency Settings</h2>
-        <p className="text-sm text-[var(--muted)]">Set company profile, slogan, and gallery images.</p>
+        <p className="text-sm text-[var(--muted)]">Manage company profile, contact details, location, and gallery collections.</p>
       </div>
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {success && <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{success}</p>}
 
-      <Card>
-        {isLoading ? (
-          <p className="text-sm text-[var(--muted)]">Loading settings...</p>
-        ) : (
-          <form className="grid gap-2" onSubmit={handleSave}>
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="Agency Name" value={form.agencyName} onChange={(e) => setForm((p) => ({ ...p, agencyName: e.target.value }))} required />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="Phone" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" type="email" placeholder="Email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="Website" value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))} />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="Slogan" value={form.slogan} onChange={(e) => setForm((p) => ({ ...p, slogan: e.target.value }))} />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="Country" value={form.country} onChange={(e) => setForm((p) => ({ ...p, country: e.target.value }))} />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="Province" value={form.province} onChange={(e) => setForm((p) => ({ ...p, province: e.target.value }))} />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="District" value={form.district} onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))} />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="City" value={form.city} onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))} />
-            <input className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="Address" value={form.address} onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))} />
+      <form className="grid gap-4 xl:grid-cols-[1fr_1fr]" onSubmit={handleSave}>
+        <Card className={sectionClassName}>
+          <div>
+            <h3 className="text-lg font-bold">Profile Collection</h3>
+            <p className="text-sm text-[var(--muted)]">Basic company identity and public business details.</p>
+          </div>
+          {isLoading ? (
+            <p className="text-sm text-[var(--muted)]">Loading settings...</p>
+          ) : (
+            <div className="grid gap-3">
+              <input className={inputClassName} placeholder="Agency Name" value={form.agencyName} onChange={(e) => setForm((p) => ({ ...p, agencyName: e.target.value }))} required />
+              <input className={inputClassName} placeholder="Phone" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
+              <input className={inputClassName} type="email" placeholder="Email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
+              <input className={inputClassName} placeholder="Website" value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))} />
+              <textarea className={inputClassName} rows={4} placeholder="Slogan / About the agency" value={form.slogan} onChange={(e) => setForm((p) => ({ ...p, slogan: e.target.value }))} />
+            </div>
+          )}
+        </Card>
 
-            <div className="mt-2 rounded-xl border border-[#d7e3db] p-3">
-              <p className="text-sm font-semibold">Company Gallery Images</p>
-              <div className="mt-2">
+        <Card className={sectionClassName}>
+          <div>
+            <h3 className="text-lg font-bold">Location Collection</h3>
+            <p className="text-sm text-[var(--muted)]">Where the agency operates and how passengers can find it.</p>
+          </div>
+          {isLoading ? (
+            <p className="text-sm text-[var(--muted)]">Loading settings...</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input className={inputClassName} placeholder="Country" value={form.country} onChange={(e) => setForm((p) => ({ ...p, country: e.target.value }))} />
+              <input className={inputClassName} placeholder="Province" value={form.province} onChange={(e) => setForm((p) => ({ ...p, province: e.target.value }))} />
+              <input className={inputClassName} placeholder="District" value={form.district} onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))} />
+              <input className={inputClassName} placeholder="City" value={form.city} onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))} />
+              <input className={`${inputClassName} sm:col-span-2`} placeholder="Address" value={form.address} onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))} />
+            </div>
+          )}
+        </Card>
+
+        <Card className={`${sectionClassName} xl:col-span-2`}>
+          <div>
+            <h3 className="text-lg font-bold">Gallery Collection</h3>
+            <p className="text-sm text-[var(--muted)]">Maintain photos used across the landing page and agency profile areas.</p>
+          </div>
+          {isLoading ? (
+            <p className="text-sm text-[var(--muted)]">Loading settings...</p>
+          ) : (
+            <>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <label className="inline-flex cursor-pointer items-center rounded-lg border border-[#d7e3db] bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                   {isUploadingImages ? "Uploading..." : "Upload From Computer"}
                   <input type="file" accept="image/*" multiple className="hidden" onChange={handleUploadImages} disabled={isUploadingImages} />
                 </label>
+                <div className="flex flex-1 flex-col gap-2 sm:flex-row">
+                  <input className="flex-1 rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="https://image-url..." value={newImageUrl} onChange={(e) => setNewImageUrl(e.target.value)} />
+                  <Button type="button" variant="outline" onClick={addImage}>Add Image URL</Button>
+                </div>
               </div>
-              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                <input className="flex-1 rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm" placeholder="https://image-url..." value={newImageUrl} onChange={(e) => setNewImageUrl(e.target.value)} />
-                <Button type="button" variant="outline" onClick={addImage}>Add Image URL</Button>
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {form.galleryImages.map((url, index) => (
                   <div key={`${url}-${index}`} className="rounded-lg border border-[#d7e3db] bg-white p-2">
                     <img src={url} alt={`Gallery ${index + 1}`} className="h-28 w-full rounded object-cover" />
                     <button type="button" className="mt-2 text-xs text-red-600" onClick={() => removeImage(index)}>Remove</button>
                   </div>
                 ))}
+                {form.galleryImages.length === 0 && <p className="text-sm text-[var(--muted)]">No gallery images added yet.</p>}
               </div>
-            </div>
-
-            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save Settings"}</Button>
-          </form>
-        )}
-      </Card>
+            </>
+          )}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={isLoading || isSubmitting}>{isSubmitting ? "Saving..." : "Save Settings"}</Button>
+          </div>
+        </Card>
+      </form>
     </div>
   );
 }

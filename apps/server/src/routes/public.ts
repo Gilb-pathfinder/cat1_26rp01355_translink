@@ -14,8 +14,137 @@ const formatDuration = (minutes: number) => {
 const formatRwfPrice = (value: number) =>
   `From ${Math.round(value).toLocaleString("en-US")} RWF`;
 
+const defaultPlatformSettings = {
+  platformName: "TransLink Rwanda",
+  logoUrl: "",
+  heroEyebrow: "Smart Online Bus Ticketing System",
+  heroTitle: "Travel Across Rwanda Easily",
+  heroSubtitle: "Book your bus ticket in seconds with TransLink Rwanda.",
+  heroBackgroundImageUrl: "",
+  supportEmail: "support@translink.rw",
+  supportPhone: "+250 788 123 456",
+  supportWhatsapp: "+250 788 123 456",
+  contactAddress: "Kigali, Rwanda",
+  defaultCurrency: "RWF",
+  defaultCountry: "Rwanda",
+  defaultCity: "Kigali",
+  appStoreUrl: "",
+  playStoreUrl: "",
+  aboutPageUrl: "/about",
+  blogUrl: "/blog",
+  faqUrl: "/help",
+  supportPageUrl: "/help",
+  assistantBadge: "AI Powered",
+  assistantTitle: "Smart booking assistant",
+  assistantPanelTitle: "Smart trip help",
+  assistantPlaceholder: "Ask about routes, seats, or payment"
+};
+
 router.get("/health", (_req, res) => {
   res.json({ ok: true, service: "translink-server", timestamp: new Date().toISOString() });
+});
+
+router.get("/platform-settings", async (_req, res) => {
+  const record = await prisma.systemSetting.findUnique({
+    where: { key: "admin-settings" }
+  });
+
+  const value = record?.value && typeof record.value === "object" ? record.value : {};
+
+  return res.json({
+    platformName:
+      typeof (value as Record<string, unknown>).platformName === "string"
+        ? (value as Record<string, string>).platformName
+        : defaultPlatformSettings.platformName,
+    logoUrl:
+      typeof (value as Record<string, unknown>).logoUrl === "string"
+        ? (value as Record<string, string>).logoUrl
+        : defaultPlatformSettings.logoUrl,
+    heroEyebrow:
+      typeof (value as Record<string, unknown>).heroEyebrow === "string"
+        ? (value as Record<string, string>).heroEyebrow
+        : defaultPlatformSettings.heroEyebrow,
+    heroTitle:
+      typeof (value as Record<string, unknown>).heroTitle === "string"
+        ? (value as Record<string, string>).heroTitle
+        : defaultPlatformSettings.heroTitle,
+    heroSubtitle:
+      typeof (value as Record<string, unknown>).heroSubtitle === "string"
+        ? (value as Record<string, string>).heroSubtitle
+        : defaultPlatformSettings.heroSubtitle,
+    heroBackgroundImageUrl:
+      typeof (value as Record<string, unknown>).heroBackgroundImageUrl === "string"
+        ? (value as Record<string, string>).heroBackgroundImageUrl
+        : defaultPlatformSettings.heroBackgroundImageUrl,
+    supportEmail:
+      typeof (value as Record<string, unknown>).supportEmail === "string"
+        ? (value as Record<string, string>).supportEmail
+        : defaultPlatformSettings.supportEmail,
+    supportPhone:
+      typeof (value as Record<string, unknown>).supportPhone === "string"
+        ? (value as Record<string, string>).supportPhone
+        : defaultPlatformSettings.supportPhone,
+    supportWhatsapp:
+      typeof (value as Record<string, unknown>).supportWhatsapp === "string"
+        ? (value as Record<string, string>).supportWhatsapp
+        : defaultPlatformSettings.supportWhatsapp,
+    contactAddress:
+      typeof (value as Record<string, unknown>).contactAddress === "string"
+        ? (value as Record<string, string>).contactAddress
+        : defaultPlatformSettings.contactAddress,
+    defaultCurrency:
+      typeof (value as Record<string, unknown>).defaultCurrency === "string"
+        ? (value as Record<string, string>).defaultCurrency
+        : defaultPlatformSettings.defaultCurrency,
+    defaultCountry:
+      typeof (value as Record<string, unknown>).defaultCountry === "string"
+        ? (value as Record<string, string>).defaultCountry
+        : defaultPlatformSettings.defaultCountry,
+    defaultCity:
+      typeof (value as Record<string, unknown>).defaultCity === "string"
+        ? (value as Record<string, string>).defaultCity
+        : defaultPlatformSettings.defaultCity,
+    appStoreUrl:
+      typeof (value as Record<string, unknown>).appStoreUrl === "string"
+        ? (value as Record<string, string>).appStoreUrl
+        : defaultPlatformSettings.appStoreUrl,
+    playStoreUrl:
+      typeof (value as Record<string, unknown>).playStoreUrl === "string"
+        ? (value as Record<string, string>).playStoreUrl
+        : defaultPlatformSettings.playStoreUrl,
+    aboutPageUrl:
+      typeof (value as Record<string, unknown>).aboutPageUrl === "string"
+        ? (value as Record<string, string>).aboutPageUrl
+        : defaultPlatformSettings.aboutPageUrl,
+    blogUrl:
+      typeof (value as Record<string, unknown>).blogUrl === "string"
+        ? (value as Record<string, string>).blogUrl
+        : defaultPlatformSettings.blogUrl,
+    faqUrl:
+      typeof (value as Record<string, unknown>).faqUrl === "string"
+        ? (value as Record<string, string>).faqUrl
+        : defaultPlatformSettings.faqUrl,
+    supportPageUrl:
+      typeof (value as Record<string, unknown>).supportPageUrl === "string"
+        ? (value as Record<string, string>).supportPageUrl
+        : defaultPlatformSettings.supportPageUrl,
+    assistantBadge:
+      typeof (value as Record<string, unknown>).assistantBadge === "string"
+        ? (value as Record<string, string>).assistantBadge
+        : defaultPlatformSettings.assistantBadge,
+    assistantTitle:
+      typeof (value as Record<string, unknown>).assistantTitle === "string"
+        ? (value as Record<string, string>).assistantTitle
+        : defaultPlatformSettings.assistantTitle,
+    assistantPanelTitle:
+      typeof (value as Record<string, unknown>).assistantPanelTitle === "string"
+        ? (value as Record<string, string>).assistantPanelTitle
+        : defaultPlatformSettings.assistantPanelTitle,
+    assistantPlaceholder:
+      typeof (value as Record<string, unknown>).assistantPlaceholder === "string"
+        ? (value as Record<string, string>).assistantPlaceholder
+        : defaultPlatformSettings.assistantPlaceholder
+  });
 });
 
 router.get("/routes", async (req, res) => {

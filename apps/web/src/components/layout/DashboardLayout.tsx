@@ -5,7 +5,8 @@ import type { Language } from "@/types/language";
 import { useAuth } from "@/context/AuthProvider";
 import { useBranch } from "@/context/BranchProvider";
 import { useLanguage } from "@/context/LanguageProvider";
-import { notificationsAlerts, notificationsStats } from "@/lib/notificationsMock";
+import { api } from "@/services/api";
+import type { AdminNotification, AdminNotificationsResponse } from "@/types/notifications";
 import { Bell, Globe, Menu, Search, User, X } from "lucide-react";
 
 const menuByRole: Record<UserRole, { to: string; labelKey: string }[]> = {
@@ -164,6 +165,8 @@ export const DashboardLayout = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
+  const [adminNotificationStats, setAdminNotificationStats] = useState({ unread: 0, actionRequired: 0, resolvedToday: 0 });
   const notificationsRef = useRef<HTMLDivElement | null>(null);
   const mobileUserMenuRef = useRef<HTMLDivElement | null>(null);
   const desktopUserMenuRef = useRef<HTMLDivElement | null>(null);
@@ -209,7 +212,24 @@ export const DashboardLayout = () => {
     ADMIN: "/admin/settings"
   };
 
-  const unreadNotificationsCount = user.role === "ADMIN" ? notificationsStats.unread : 0;
+  const unreadNotificationsCount = user.role === "ADMIN" ? adminNotificationStats.unread : 0;
+
+  useEffect(() => {
+    if (user.role !== "ADMIN") return;
+
+    const loadAdminNotifications = async () => {
+      try {
+        const response = await api.get<AdminNotificationsResponse>("/admin/notifications");
+        setAdminNotifications(response.data.notifications || []);
+        setAdminNotificationStats(response.data.stats || { unread: 0, actionRequired: 0, resolvedToday: 0 });
+      } catch {
+        setAdminNotifications([]);
+        setAdminNotificationStats({ unread: 0, actionRequired: 0, resolvedToday: 0 });
+      }
+    };
+
+    void loadAdminNotifications();
+  }, [user.role]);
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -258,7 +278,7 @@ export const DashboardLayout = () => {
   };
 
   const NotificationsDropdown = () => {
-    const alerts = notificationsAlerts.slice(0, 4);
+    const alerts = adminNotifications.slice(0, 4);
 
     return (
       <div className="relative" ref={notificationsRef}>
@@ -356,7 +376,7 @@ export const DashboardLayout = () => {
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-hidden">
+            <div className="flex min-h-0 flex-1 flex-col">
               <label className={`flex items-center gap-2 rounded-xl border border-[#c6d7cc] bg-white px-3 ${isAgency ? "mb-2.5 py-1.5" : "mb-3 py-2"}`}>
                 <Search size={15} className="text-slate-500" />
                 <input
@@ -367,7 +387,7 @@ export const DashboardLayout = () => {
                 />
               </label>
 
-              <div className={`h-full min-h-0 overflow-y-auto pr-1 ${isAgency ? "space-y-1" : "space-y-1.5"}`}>
+              <div className={`flex-1 min-h-0 overflow-y-auto pb-3 pr-1 ${isAgency ? "space-y-1" : "space-y-1.5"}`}>
                 {filteredItems.map((item) => {
                   const isRoot = item.to === "/passenger" || item.to === "/agency" || item.to === "/staff" || item.to === "/admin";
                   return (
@@ -413,7 +433,7 @@ export const DashboardLayout = () => {
           </Link>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <label className={`flex items-center gap-2 rounded-xl border border-[#c6d7cc] bg-white px-3 ${isAgency ? "mb-3 py-1.5" : "mb-4 py-2"}`}>
             <Search size={15} className="text-slate-500" />
             <input
@@ -424,7 +444,7 @@ export const DashboardLayout = () => {
             />
           </label>
 
-          <div className={`h-full min-h-0 overflow-y-auto pr-1 ${isAgency ? "space-y-1" : "space-y-1.5"}`}>
+          <div className={`flex-1 min-h-0 overflow-y-auto pb-3 pr-1 ${isAgency ? "space-y-1" : "space-y-1.5"}`}>
             {filteredItems.map((item) => {
               const isRoot = item.to === "/passenger" || item.to === "/agency" || item.to === "/staff" || item.to === "/admin";
               return (
@@ -640,6 +660,12 @@ export const DashboardLayout = () => {
     </div>
   );
 };
+
+
+
+
+
+
 
 
 

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/Card";
-import { notificationsAlerts, notificationsStats } from "@/lib/notificationsMock";
+import { api } from "@/services/api";
+import type { AdminNotification, AdminNotificationsResponse } from "@/types/notifications";
 
 type DatePreset = "Today" | "Yesterday" | "Last 7 days" | "This month" | "Last month" | "Custom range";
 const datePresets: DatePreset[] = ["Today", "Yesterday", "Last 7 days", "This month", "Last month", "Custom range"];
@@ -38,22 +39,50 @@ const getPresetValues = (preset: Exclude<DatePreset, "Custom range">) => {
   return { from: toInputDate(start), to: toInputDate(end) };
 };
 
-const alertRows = notificationsAlerts.map((alert, index) => ({
-  ...alert,
-  date: new Date(Date.now() - index * 86400000)
-}));
+const defaultStats = {
+  unread: 0,
+  actionRequired: 0,
+  resolvedToday: 0
+};
 
 export default function AdminNotificationsPage() {
   const defaultRange = getPresetValues("This month");
   const [selectedPreset, setSelectedPreset] = useState<DatePreset>("This month");
   const [fromDate, setFromDate] = useState(defaultRange.from);
   const [toDate, setToDate] = useState(defaultRange.to);
+  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
+  const [stats, setStats] = useState(defaultStats);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const loadNotifications = async () => {
+      setIsLoading(true);
+      setError("");
+      try {
+        const response = await api.get<AdminNotificationsResponse>("/admin/notifications");
+        setNotifications(response.data.notifications || []);
+        setStats(response.data.stats || defaultStats);
+      } catch (err: any) {
+        setNotifications([]);
+        setStats(defaultStats);
+        setError(err?.response?.data?.message || "Failed to load notifications.");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    void loadNotifications();
+  }, []);
 
   const filteredAlerts = useMemo(() => {
     const from = new Date(`${fromDate}T00:00:00`);
     const to = new Date(`${toDate}T23:59:59.999`);
-    return alertRows.filter((alert) => alert.date >= from && alert.date <= to);
-  }, [fromDate, toDate]);
+    return notifications.filter((alert) => {
+      const createdAt = new Date(alert.createdAt);
+      return createdAt >= from && createdAt <= to;
+    });
+  }, [fromDate, notifications, toDate]);
 
   return (
     <div className="space-y-5">
@@ -78,16 +107,18 @@ export default function AdminNotificationsPage() {
         </div>
       </div>
 
+      {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
       <div className="grid gap-4 md:grid-cols-3">
-        <Card><p className="text-xs uppercase tracking-wide text-[var(--muted)]">Unread</p><p className="mt-1 text-2xl font-semibold">{notificationsStats.unread}</p></Card>
-        <Card><p className="text-xs uppercase tracking-wide text-[var(--muted)]">Action Required</p><p className="mt-1 text-2xl font-semibold">{notificationsStats.actionRequired}</p></Card>
-        <Card><p className="text-xs uppercase tracking-wide text-[var(--muted)]">Resolved Today</p><p className="mt-1 text-2xl font-semibold">{notificationsStats.resolvedToday}</p></Card>
+        <Card><p className="text-xs uppercase tracking-wide text-[var(--muted)]">Unread</p><p className="mt-1 text-2xl font-semibold">{stats.unread}</p></Card>
+        <Card><p className="text-xs uppercase tracking-wide text-[var(--muted)]">Action Required</p><p className="mt-1 text-2xl font-semibold">{stats.actionRequired}</p></Card>
+        <Card><p className="text-xs uppercase tracking-wide text-[var(--muted)]">Resolved Today</p><p className="mt-1 text-2xl font-semibold">{stats.resolvedToday}</p></Card>
       </div>
 
       <Card>
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-bold">Notifications Table</h3>
-          <span className="text-sm text-[var(--muted)]">{filteredAlerts.length} shown</span>
+          <span className="text-sm text-[var(--muted)]">{isLoading ? "Loading..." : `${filteredAlerts.length} shown`}</span>
         </div>
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
@@ -102,12 +133,17 @@ export default function AdminNotificationsPage() {
             <tbody>
               {filteredAlerts.map((alert) => (
                 <tr key={alert.id} className="border-t border-[#ecf3ef]">
-                  <td className="px-2 py-2 text-xs text-slate-600">{alert.date.toLocaleDateString()}</td>
+                  <td className="px-2 py-2 text-xs text-slate-600">{new Date(alert.createdAt).toLocaleDateString()}</td>
                   <td className="px-2 py-2 font-medium text-slate-800">{alert.title}</td>
                   <td className="px-2 py-2 text-[var(--primary)]">{alert.type}</td>
                   <td className="px-2 py-2 text-slate-600">{alert.detail}</td>
                 </tr>
               ))}
+              {!isLoading && filteredAlerts.length === 0 && (
+                <tr className="border-t border-[#ecf3ef]">
+                  <td className="px-2 py-4 text-sm text-slate-500" colSpan={4}>No notifications found for the selected range.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -115,4 +151,3 @@ export default function AdminNotificationsPage() {
     </div>
   );
 }
-
