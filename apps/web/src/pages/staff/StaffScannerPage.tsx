@@ -146,7 +146,7 @@ export default function StaffScannerPage() {
 
     const scanConfig = {
       fps: 10,
-      qrbox: { width: 220, height: 220 },
+      qrbox: { width: 160, height: 160 },
       aspectRatio: 1.7778,
       disableFlip: false,
       videoConstraints: {
@@ -246,8 +246,8 @@ export default function StaffScannerPage() {
 
         {cameraMessage && <p className="text-sm text-[var(--muted)]">{cameraMessage}</p>}
 
-        <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#d7e3db] bg-slate-950">
-          <div id={SCANNER_REGION_ID} className="min-h-[220px] [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
+        <div className="w-full max-w-[260px] overflow-hidden rounded-2xl border border-[#d7e3db] bg-slate-950">
+          <div id={SCANNER_REGION_ID} className="min-h-[180px] [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
         </div>
       </Card>
 
@@ -269,3 +269,4 @@ export default function StaffScannerPage() {
     </div>
   );
 }
+
