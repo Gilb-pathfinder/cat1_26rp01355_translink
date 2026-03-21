@@ -29,22 +29,28 @@ type ScheduleForm = {
   routeId: string;
   busId: string;
   departureAt: string;
-  arrivalAt: string;
   price: string;
   seatCapacity: string;
   status: string;
 };
 
 const datePresets: DatePreset[] = ["Today", "Yesterday", "Last 7 days", "This month", "Last month", "Custom range"];
-const initialForm: ScheduleForm = {
+
+const toLocalDatetimeInputValue = (date: Date) => {
+  const localDate = new Date(date);
+  localDate.setSeconds(0, 0);
+  localDate.setMinutes(localDate.getMinutes() - localDate.getTimezoneOffset());
+  return localDate.toISOString().slice(0, 16);
+};
+
+const createInitialForm = (): ScheduleForm => ({
   routeId: "",
   busId: "",
-  departureAt: "",
-  arrivalAt: "",
+  departureAt: toLocalDatetimeInputValue(new Date()),
   price: "",
   seatCapacity: "",
   status: "SCHEDULED"
-};
+});
 
 const toInputDate = (date: Date) => {
   const year = date.getFullYear();
@@ -83,11 +89,11 @@ const startOfDay = (value: string) => new Date(`${value}T00:00:00`);
 const endOfDay = (value: string) => new Date(`${value}T23:59:59.999`);
 
 export default function AgencySchedulesPage() {
-  const defaultRange = getPresetValues("This month");
+  const defaultRange = getPresetValues("Today");
   const [routes, setRoutes] = useState<RouteOption[]>([]);
   const [buses, setBuses] = useState<BusOption[]>([]);
   const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
-  const [form, setForm] = useState<ScheduleForm>(initialForm);
+  const [form, setForm] = useState<ScheduleForm>(() => createInitialForm());
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isActioning, setIsActioning] = useState(false);
@@ -101,12 +107,12 @@ export default function AgencySchedulesPage() {
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [selectedPreset, setSelectedPreset] = useState<DatePreset>("This month");
+  const [selectedPreset, setSelectedPreset] = useState<DatePreset>("Today");
   const [fromDate, setFromDate] = useState(defaultRange.from);
   const [toDate, setToDate] = useState(defaultRange.to);
 
   const canCreate = useMemo(
-    () => Boolean(form.routeId && form.busId && form.departureAt && form.arrivalAt && form.price && form.seatCapacity),
+    () => Boolean(form.routeId && form.busId && form.departureAt && form.price && form.seatCapacity),
     [form]
   );
 
@@ -160,11 +166,11 @@ export default function AgencySchedulesPage() {
         routeId: form.routeId,
         busId: form.busId,
         departureAt: new Date(form.departureAt).toISOString(),
-        arrivalAt: new Date(form.arrivalAt).toISOString(),
+        arrivalAt: new Date(form.departureAt).toISOString(),
         seatCapacity: Number(form.seatCapacity),
         status: form.status
       });
-      setForm(initialForm);
+      setForm(createInitialForm());
       setShowForm(false);
       setSuccess("Schedule created.");
       await loadData();
@@ -219,20 +225,30 @@ export default function AgencySchedulesPage() {
     }
   };
 
-  const toggleScheduleStatus = async (schedule: ScheduleRow) => {
-    const nextStatus = schedule.status === "CANCELLED" ? "SCHEDULED" : "CANCELLED";
+  const updateScheduleStatus = async (schedule: ScheduleRow, nextStatus: "SCHEDULED" | "CANCELLED" | "DELAYED" | "COMPLETED") => {
     setIsActioning(true);
     setError("");
     setSuccess("");
     try {
       await api.patch(`/agency/schedules/${schedule.id}/status`, { status: nextStatus });
-      setSuccess(nextStatus === "SCHEDULED" ? "Schedule activated." : "Schedule deactivated.");
+      setSuccess(
+        nextStatus === "COMPLETED"
+          ? "Schedule marked as completed."
+          : nextStatus === "SCHEDULED"
+            ? "Schedule activated."
+            : "Schedule deactivated."
+      );
       await loadData();
     } catch (err: any) {
       setError(err?.response?.data?.message || "Failed to update schedule status.");
     } finally {
       setIsActioning(false);
     }
+  };
+
+  const toggleScheduleStatus = async (schedule: ScheduleRow) => {
+    const nextStatus = schedule.status === "CANCELLED" ? "SCHEDULED" : "CANCELLED";
+    await updateScheduleStatus(schedule, nextStatus);
   };
 
   const deleteSchedule = async (scheduleId: string) => {
@@ -327,6 +343,8 @@ export default function AgencySchedulesPage() {
                           <option value="SCHEDULED">Scheduled</option>
                           <option value="DELAYED">Delayed</option>
                           <option value="CANCELLED">Cancelled</option>
+                    <option value="COMPLETED">Completed</option>
+                          <option value="COMPLETED">Completed</option>
                         </select>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
@@ -339,7 +357,7 @@ export default function AgencySchedulesPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-[12px] font-semibold leading-4 text-slate-900">{schedule.route.origin} - {schedule.route.destination}</p>
-                          <p className="mt-0.5 text-[9px] leading-3.5 text-[var(--muted)]">{schedule.bus.plateNumber} · {new Date(schedule.departureAt).toLocaleDateString()}</p>
+                          <p className="mt-0.5 text-[9px] leading-3.5 text-[var(--muted)]">{schedule.bus.plateNumber} ï¿½ {new Date(schedule.departureAt).toLocaleDateString()}</p>
                         </div>
                         <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[8px] font-semibold text-slate-700">{schedule.status}</span>
                       </div>
@@ -348,10 +366,7 @@ export default function AgencySchedulesPage() {
                           <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Departure</p>
                           <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{new Date(schedule.departureAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
                         </div>
-                        <div className="rounded-md bg-white px-2 py-1">
-                          <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Arrival</p>
-                          <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{new Date(schedule.arrivalAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
-                        </div>
+
                         <div className="rounded-md bg-white px-2 py-1">
                           <p className="text-[8px] uppercase tracking-wide text-[var(--muted)]">Price</p>
                           <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">RWF {schedule.price.toLocaleString()}</p>
@@ -361,8 +376,11 @@ export default function AgencySchedulesPage() {
                           <p className="mt-0.5 text-[13px] font-semibold leading-4 text-slate-900">{schedule.seatCapacity}</p>
                         </div>
                       </div>
-                      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
                         <Button type="button" variant="outline" className="h-9 px-2 text-xs" onClick={() => startEdit(schedule)} disabled={isActioning}>Edit</Button>
+                        {schedule.status !== "COMPLETED" && (
+                          <Button type="button" variant="outline" className="h-9 px-2 text-xs" onClick={() => void updateScheduleStatus(schedule, "COMPLETED")} disabled={isActioning}>Complete</Button>
+                        )}
                         <Button type="button" variant="outline" className="h-9 px-2 text-xs" onClick={() => void toggleScheduleStatus(schedule)} disabled={isActioning}>{schedule.status === "CANCELLED" ? "Activate" : "Deactivate"}</Button>
                         <Button type="button" variant="outline" className="h-9 border-red-200 px-2 text-xs text-red-700 hover:bg-red-50" onClick={() => void deleteSchedule(schedule.id)} disabled={isActioning}>Delete</Button>
                       </div>
@@ -380,9 +398,7 @@ export default function AgencySchedulesPage() {
                     <th className="px-2 py-2">Route</th>
                     <th className="px-2 py-2">Bus</th>
                     <th className="px-2 py-2">Seats</th>
-                    <th className="px-2 py-2">Departure</th>
-                    <th className="px-2 py-2">Arrival</th>
-                    <th className="px-2 py-2">Price</th>
+                    <th className="px-2 py-2">Departure</th>                    <th className="px-2 py-2">Price</th>
                     <th className="px-2 py-2">Status</th>
                     <th className="px-2 py-2">Actions</th>
                   </tr>
@@ -400,13 +416,7 @@ export default function AgencySchedulesPage() {
                           new Date(schedule.departureAt).toLocaleString()
                         )}
                       </td>
-                      <td className="px-2 py-2 text-xs">
-                        {editingId === schedule.id ? (
-                          <input className="rounded border border-[#d7e3db] p-1.5" type="datetime-local" value={editForm.arrivalAt} onChange={(e) => setEditForm((p) => ({ ...p, arrivalAt: e.target.value }))} />
-                        ) : (
-                          new Date(schedule.arrivalAt).toLocaleString()
-                        )}
-                      </td>
+
                       <td className="px-2 py-2">
                         {editingId === schedule.id ? (
                           <input className="w-28 rounded border border-[#d7e3db] p-1.5" type="number" min={1} value={editForm.price} onChange={(e) => setEditForm((p) => ({ ...p, price: e.target.value }))} />
@@ -420,6 +430,8 @@ export default function AgencySchedulesPage() {
                             <option value="SCHEDULED">Scheduled</option>
                             <option value="DELAYED">Delayed</option>
                             <option value="CANCELLED">Cancelled</option>
+                    <option value="COMPLETED">Completed</option>
+                          <option value="COMPLETED">Completed</option>
                           </select>
                         ) : (
                           schedule.status
@@ -435,6 +447,9 @@ export default function AgencySchedulesPage() {
                           ) : (
                             <>
                               <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={() => startEdit(schedule)} disabled={isActioning}>Edit</Button>
+                              {schedule.status !== "COMPLETED" && (
+                                <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={() => void updateScheduleStatus(schedule, "COMPLETED")} disabled={isActioning}>Complete</Button>
+                              )}
                               <Button type="button" variant="outline" className="px-2 py-1 text-xs" onClick={() => void toggleScheduleStatus(schedule)} disabled={isActioning}>{schedule.status === "CANCELLED" ? "Activate" : "Deactivate"}</Button>
                               <Button type="button" variant="outline" className="border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50" onClick={() => void deleteSchedule(schedule.id)} disabled={isActioning}>Delete</Button>
                             </>
@@ -445,7 +460,7 @@ export default function AgencySchedulesPage() {
                   ))}
                   {filteredSchedules.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-2 py-4 text-center text-[var(--muted)]">No schedules found for this date range.</td>
+                      <td colSpan={7} className="px-2 py-4 text-center text-[var(--muted)]">No schedules found for this date range.</td>
                     </tr>
                   )}
                 </tbody>
@@ -510,20 +525,17 @@ export default function AgencySchedulesPage() {
                     readOnly
                     required
                   />
-                  <input
-                    className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm"
-                    type="datetime-local"
-                    value={form.departureAt}
-                    onChange={(e) => setForm((p) => ({ ...p, departureAt: e.target.value }))}
-                    required
-                  />
-                  <input
-                    className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm"
-                    type="datetime-local"
-                    value={form.arrivalAt}
-                    onChange={(e) => setForm((p) => ({ ...p, arrivalAt: e.target.value }))}
-                    required
-                  />
+                  <label className="grid gap-1 text-sm text-slate-700">
+                    <span className="text-xs font-medium text-[var(--muted)]">Departure date + time</span>
+                    <input
+                      className="rounded-lg border border-[#d7e3db] bg-white p-2.5 text-sm"
+                      type="datetime-local"
+                      value={form.departureAt}
+                      onChange={(e) => setForm((p) => ({ ...p, departureAt: e.target.value }))}
+                      required
+                    />
+                  </label>
+
                   <input
                     className="rounded-lg border border-[#d7e3db] bg-[#f3f8f5] p-2.5 text-sm text-slate-700"
                     type="number"
@@ -537,6 +549,7 @@ export default function AgencySchedulesPage() {
                     <option value="SCHEDULED">Scheduled</option>
                     <option value="DELAYED">Delayed</option>
                     <option value="CANCELLED">Cancelled</option>
+                    <option value="COMPLETED">Completed</option>`r`n                    <option value="COMPLETED">Completed</option>`r`n                            <option value="COMPLETED">Completed</option>`r`n                          <option value="COMPLETED">Completed</option>
                   </select>
                   <Button type="submit" disabled={isSubmitting || !canCreate}>{isSubmitting ? "Saving..." : "Save Schedule"}</Button>
                 </form>
@@ -548,6 +561,13 @@ export default function AgencySchedulesPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
 
 
 

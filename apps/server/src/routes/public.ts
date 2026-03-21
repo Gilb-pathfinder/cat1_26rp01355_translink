@@ -26,6 +26,7 @@ router.get("/routes", async (req, res) => {
 
   const trips = await prisma.trip.findMany({
     where: {
+      status: { notIn: ["CANCELLED", "COMPLETED"] },
       route: {
         status: "ACTIVE",
         origin: origin ? String(origin) : undefined,
@@ -120,6 +121,22 @@ router.get("/agencies", async (_req, res) => {
   return res.json(data);
 });
 
+router.get("/route-options", async (_req, res) => {
+  const routes = await prisma.route.findMany({
+    where: {
+      status: "ACTIVE",
+      agency: { deletedAt: null, status: "APPROVED" }
+    },
+    select: {
+      origin: true,
+      destination: true
+    },
+    orderBy: [{ origin: "asc" }, { destination: "asc" }]
+  });
+
+  return res.json(routes);
+});
+
 router.get("/landing", async (_req, res) => {
   const [approvedAgencyCount, routeCount, paidPassengerCount, trips] = await Promise.all([
     prisma.agency.count({
@@ -135,7 +152,11 @@ router.get("/landing", async (_req, res) => {
       }
     }),
     prisma.trip.findMany({
-      where: { agency: { deletedAt: null, status: "APPROVED" }, route: { status: "ACTIVE" } },
+      where: {
+        status: { notIn: ["CANCELLED", "COMPLETED"] },
+        agency: { deletedAt: null, status: "APPROVED" },
+        route: { status: "ACTIVE" }
+      },
       include: { route: true },
       orderBy: { departureAt: "asc" }
     })

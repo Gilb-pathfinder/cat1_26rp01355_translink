@@ -17,6 +17,16 @@ type RouteResult = {
   seatsAvailable: number;
 };
 
+type AgencyOption = {
+  id: string;
+  name: string;
+};
+
+type RouteOption = {
+  origin: string;
+  destination: string;
+};
+
 const normalizeRouteResult = (value: unknown): RouteResult | null => {
   if (!value || typeof value !== "object") return null;
   const route = value as Partial<RouteResult>;
@@ -37,6 +47,33 @@ const normalizeRouteResults = (value: unknown): RouteResult[] => {
   return value
     .map(normalizeRouteResult)
     .filter((route): route is RouteResult => route !== null && route.id.length > 0);
+};
+
+const normalizeAgencyNames = (value: unknown): string[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((agency) => {
+      if (!agency || typeof agency !== "object") return "";
+      const item = agency as Partial<AgencyOption>;
+      return typeof item.name === "string" ? item.name : "";
+    })
+    .filter((name): name is string => name.length > 0)
+    .sort((a, b) => a.localeCompare(b));
+};
+
+const normalizeCityOptions = (value: unknown): string[] => {
+  if (!Array.isArray(value)) return [];
+  return Array.from(
+    new Set(
+      value.flatMap((route) => {
+        if (!route || typeof route !== "object") return [];
+        const item = route as Partial<RouteOption>;
+        return [item.origin, item.destination].filter(
+          (city): city is string => typeof city === "string" && city.length > 0
+        );
+      })
+    )
+  ).sort((a, b) => a.localeCompare(b));
 };
 
 const toTimeLabel = (value: string) =>
@@ -65,33 +102,30 @@ export default function RouteSearchPage() {
   const [error, setError] = useState("");
   const [results, setResults] = useState<RouteResult[]>([]);
   const [allTrips, setAllTrips] = useState<RouteResult[]>([]);
+  const [agencyOptions, setAgencyOptions] = useState<string[]>([]);
+  const [routeOptions, setRouteOptions] = useState<string[]>([]);
   const [origin, setOrigin] = useState(searchParams.get("origin") || "");
   const [destination, setDestination] = useState(searchParams.get("destination") || "");
   const [travelDate, setTravelDate] = useState(searchParams.get("date") || today);
   const [busCompany, setBusCompany] = useState(searchParams.get("company") || "");
   const [departure, setDeparture] = useState(searchParams.get("departure") || "");
 
-  const tripsForSelectedCompany = useMemo(
-    () => (busCompany ? allTrips.filter((trip) => trip.company === busCompany) : allTrips),
-    [allTrips, busCompany]
-  );
-
   const cityOptions = useMemo(
     () =>
-      Array.from(
-        new Set(
-          tripsForSelectedCompany.flatMap((trip) => [trip.origin, trip.destination]).filter(Boolean)
-        )
-      ).sort((a, b) => a.localeCompare(b)),
-    [tripsForSelectedCompany]
+      routeOptions.length > 0
+        ? routeOptions
+        : Array.from(
+            new Set(allTrips.flatMap((trip) => [trip.origin, trip.destination]).filter(Boolean))
+          ).sort((a, b) => a.localeCompare(b)),
+    [routeOptions, allTrips]
   );
 
   const busCompanies = useMemo(
     () =>
-      Array.from(
-        new Set(allTrips.map((row) => row.company).filter(Boolean))
-      ).sort((a, b) => a.localeCompare(b)),
-    [allTrips]
+      agencyOptions.length > 0
+        ? agencyOptions
+        : Array.from(new Set(allTrips.map((row) => row.company).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [agencyOptions, allTrips]
   );
 
   const hasSingleCompany = busCompanies.length === 1;
@@ -142,10 +176,18 @@ export default function RouteSearchPage() {
     const loadFilterData = async () => {
       setIsLoadingFilters(true);
       try {
-        const response = await api.get<RouteResult[]>("/public/routes");
-        setAllTrips(normalizeRouteResults(response.data));
+        const [tripsResponse, agenciesResponse, routeOptionsResponse] = await Promise.all([
+          api.get<RouteResult[]>("/public/routes"),
+          api.get<AgencyOption[]>("/public/agencies"),
+          api.get<RouteOption[]>("/public/route-options")
+        ]);
+        setAllTrips(normalizeRouteResults(tripsResponse.data));
+        setAgencyOptions(normalizeAgencyNames(agenciesResponse.data));
+        setRouteOptions(normalizeCityOptions(routeOptionsResponse.data));
       } catch {
         setAllTrips([]);
+        setAgencyOptions([]);
+        setRouteOptions([]);
       } finally {
         setIsLoadingFilters(false);
       }
@@ -188,6 +230,14 @@ export default function RouteSearchPage() {
     }
   }, [busCompanies, busCompany]);
 
+  useEffect(() => {
+    if (!origin || !destination || !travelDate) {
+      return;
+    }
+    void runSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busCompany, origin, destination, travelDate, departure]);
+
   return (
     <div className="space-y-4">
       <h1 className="text-3xl font-bold">Route Search</h1>
@@ -224,11 +274,15 @@ export default function RouteSearchPage() {
           <input className="rounded border p-2" type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} min={today} />
           <select className="rounded border bg-white p-2 text-slate-700" value={departure} onChange={(e) => setDeparture(e.target.value)}>
             <option value="">Departure</option>
-            {departureOptions.map((time) => (
-              <option key={time} value={time}>
-                {time}
-              </option>
-            ))}
+            {departureOptions.length === 0 ? (
+              <option value="" disabled>No active departures</option>
+            ) : (
+              departureOptions.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))
+            )}
           </select>
           <Button onClick={() => void runSearch()} disabled={isLoading || isLoadingFilters}>
             {isLoading ? "Searching..." : "Search"}
@@ -242,7 +296,7 @@ export default function RouteSearchPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">
-                <th>Bus</th><th>Departure</th><th>Arrival</th><th>Price</th><th>Seats</th><th>Action</th>
+                <th>Bus</th><th>Departure</th><th>Price</th><th>Seats</th><th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -250,7 +304,6 @@ export default function RouteSearchPage() {
                 <tr key={row.id} className="border-t">
                   <td>{row.company}</td>
                   <td>{toTimeLabel(row.departureAt)}</td>
-                  <td>{toTimeLabel(row.arrivalAt)}</td>
                   <td>{row.price.toLocaleString()} RWF</td>
                   <td>{row.seatsAvailable}</td>
                   <td>
@@ -262,7 +315,7 @@ export default function RouteSearchPage() {
               ))}
               {!isLoading && !error && filteredResults.length === 0 && (
                 <tr className="border-t">
-                  <td colSpan={6} className="py-4 text-center text-[var(--muted)]">
+                  <td colSpan={5} className="py-4 text-center text-[var(--muted)]">
                     No trips found for the selected filters.
                   </td>
                 </tr>
@@ -274,5 +327,18 @@ export default function RouteSearchPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { Bot, BrainCircuit, CheckCircle2, Sparkles } from "lucide-react";
+import { Bot, BrainCircuit, CheckCircle2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { api } from "@/services/api";
@@ -36,6 +36,12 @@ type LandingData = {
   stats: LandingStats;
   popularRoutes: LandingRoute[];
   defaultSearch: { origin: string; destination: string } | null;
+};
+
+type AssistantMessage = {
+  id: string;
+  role: "assistant" | "user";
+  text: string;
 };
 
 const normalizeLandingRoute = (value: unknown): LandingRoute | null => {
@@ -119,6 +125,15 @@ export default function LandingPage() {
   const [slideIndex, setSlideIndex] = useState(0);
   const [isLoadingLanding, setIsLoadingLanding] = useState(true);
   const [isLoadingAgencies, setIsLoadingAgencies] = useState(true);
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [assistantInput, setAssistantInput] = useState("");
+  const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([
+    {
+      id: "assistant-welcome",
+      role: "assistant",
+      text: "Hi. I can help you find a route, compare agencies, or start a booking."
+    }
+  ]);
 
   const popularRoutes = landingData?.popularRoutes ?? [];
   const origin = landingData?.defaultSearch?.origin || popularRoutes[0]?.from || "";
@@ -144,6 +159,72 @@ export default function LandingPage() {
     params.set("destination", to);
     params.set("date", travelDate || today);
     navigate(`/routes?${params.toString()}`);
+  };
+
+  const handleAssistantSuggestion = (action: "find-route" | "compare-agencies" | "help-booking") => {
+    if (action === "find-route") {
+      setAssistantMessages((prev) => [
+        ...prev,
+        { id: `user-${Date.now()}`, role: "user", text: "Help me find a route." },
+        {
+          id: `assistant-${Date.now()}-route`,
+          role: "assistant",
+          text: origin && destination
+            ? `I can open routes from ${origin} to ${destination} for today.`
+            : "I can open the route search page so you can choose origin, destination, and departure."
+        }
+      ]);
+      handleSearch();
+      return;
+    }
+
+    if (action === "compare-agencies") {
+      setAssistantMessages((prev) => [
+        ...prev,
+        { id: `user-${Date.now()}`, role: "user", text: "Compare agencies." },
+        {
+          id: `assistant-${Date.now()}-agency`,
+          role: "assistant",
+          text: agencies.length > 0
+            ? `You currently have ${agencies.length} approved agencies to explore below in Trusted Partners.`
+            : "Agency results are still loading. You can still open routes and compare operators there."
+        }
+      ]);
+      return;
+    }
+
+    setAssistantMessages((prev) => [
+      ...prev,
+      { id: `user-${Date.now()}`, role: "user", text: "Guide me through booking." },
+      {
+        id: `assistant-${Date.now()}-booking`,
+        role: "assistant",
+        text: "Booking flow is: choose a route, pick a seat, enter passenger details, then pay to receive your ticket confirmation."
+      }
+    ]);
+  };
+
+  const handleAssistantSend = () => {
+    const trimmed = assistantInput.trim();
+    if (!trimmed) return;
+
+    let response = "I can help with routes, agencies, seats, and booking steps. Try asking for route search or booking help.";
+    const normalized = trimmed.toLowerCase();
+
+    if (normalized.includes("route") || normalized.includes("trip") || normalized.includes("bus")) {
+      response = "Use route search to choose agency, origin, destination, date, and departure. I can open that page for you now.";
+    } else if (normalized.includes("agency") || normalized.includes("company")) {
+      response = "You can compare agencies from the route search filters and from the Trusted Partners section below.";
+    } else if (normalized.includes("seat") || normalized.includes("book") || normalized.includes("payment")) {
+      response = "After selecting a bus, you choose a seat, enter passenger information, and then complete payment to get your ticket.";
+    }
+
+    setAssistantMessages((prev) => [
+      ...prev,
+      { id: `user-${Date.now()}`, role: "user", text: trimmed },
+      { id: `assistant-${Date.now()}`, role: "assistant", text: response }
+    ]);
+    setAssistantInput("");
   };
 
   useEffect(() => {
@@ -187,31 +268,33 @@ export default function LandingPage() {
 
   return (
     <div className="space-y-0 pb-0">
-      <section className="relative overflow-hidden border border-[#d4dfd7] min-[380px]:min-h-[360px] lg:min-h-[320px]">
+      <section className="relative overflow-visible border border-[#d4dfd7] min-[380px]:min-h-[360px] lg:min-h-[320px]">
         <div
           className="tl-hero-motion absolute inset-0"
-          style={{ backgroundImage: "linear-gradient(90deg, rgba(246,251,248,0.56) 0%, rgba(246,251,248,0.22) 42%, rgba(17,24,39,0.02) 100%), url('/images/bdbg.png')" }}
+          style={{ backgroundImage: "linear-gradient(90deg, rgba(246,251,248,0.82) 0%, rgba(246,251,248,0.68) 34%, rgba(246,251,248,0.28) 62%, rgba(15,23,42,0.08) 100%), url('/images/bdbg.png')" }}
         />
         <div className="relative z-10 px-3 py-3.5 sm:px-4 sm:py-4 md:px-4 md:py-3.5">
           <div className="flex min-h-[280px] flex-col justify-between gap-3 sm:min-h-[310px] md:min-h-[320px] md:flex-row md:items-start">
             <div className="max-w-xl pr-0 md:pr-24">
             <p className="text-xs font-semibold leading-tight text-[var(--primary)] sm:text-sm">Smart Online Bus Ticketing System</p>
             <h1 className="mt-1.5 max-w-[12ch] text-3xl font-extrabold leading-[0.95] text-slate-900 sm:max-w-none sm:text-4xl lg:text-4xl xl:text-5xl">Travel Across Rwanda Easily</h1>
-            <p className="mt-2 max-w-lg text-base leading-6 text-slate-700 lg:text-base xl:text-lg">Book your bus ticket in seconds with TransLink Rwanda.</p>
-            <ul className="mt-3 space-y-1.5 text-sm text-slate-700 lg:text-sm xl:text-base">
-              <li className="flex items-center gap-2">
-                <CheckCircle2 size={16} className="text-[var(--primary)]" />
-                Real-time seat availability
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 size={16} className="text-[var(--primary)]" />
-                Secure payment (MoMo / Cards)
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 size={16} className="text-[var(--primary)]" />
-                Track your trip live
-              </li>
-            </ul>
+            <div className="mt-2 inline-block max-w-lg rounded-2xl bg-white/72 px-3 py-2 shadow-[0_10px_30px_rgba(15,23,42,0.08)] backdrop-blur-[2px] sm:px-4">
+              <p className="text-base leading-6 text-slate-800 lg:text-base xl:text-lg">Book your bus ticket in seconds with TransLink Rwanda.</p>
+              <ul className="mt-3 space-y-1.5 text-sm text-slate-800 lg:text-sm xl:text-base">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                  Real-time seat availability
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                  Secure payment (MoMo / Cards)
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-[var(--primary)]" />
+                  Track your trip live
+                </li>
+              </ul>
+            </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link to="/book">
                 <Button className="rounded-lg px-4 py-2.5 text-sm">Book Ticket</Button>
@@ -228,8 +311,12 @@ export default function LandingPage() {
               <Button className="rounded-lg border border-[#ffffff] px-4 py-2 text-sm">Buy Ticket</Button>
             </Link>
           </div>
-          <div className="absolute right-3 top-3 cursor-pointer sm:right-4 sm:top-4 md:right-6 md:top-5">
-            <div className="inline-flex min-w-[176px] items-center justify-between gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-1.5 shadow-[0_14px_40px_rgba(15,23,42,0.14)] backdrop-blur-sm sm:min-w-0 sm:justify-start sm:gap-1.5 sm:px-2">
+          <div className="absolute right-3 top-3 z-30 sm:right-4 sm:top-4 md:right-6 md:top-5">
+            <button
+              type="button"
+              onClick={() => setIsAssistantOpen((prev) => !prev)}
+              className="inline-flex min-w-[176px] items-center justify-between gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 py-1.5 text-left shadow-[0_14px_40px_rgba(15,23,42,0.14)] backdrop-blur-sm sm:min-w-0 sm:justify-start sm:gap-1.5 sm:px-2"
+            >
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-sm">
                 <Bot size={16} />
               </div>
@@ -245,7 +332,79 @@ export default function LandingPage() {
                 <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">AI Powered</p>
                 <p className="text-xs font-semibold leading-tight text-slate-900">Smart booking assistant</p>
               </div>
-            </div>
+            </button>
+            {isAssistantOpen && (
+              <div className="absolute right-0 top-[calc(100%+0.5rem)] z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-3xl border border-[#d4dfd7] bg-white/95 p-3 shadow-[0_24px_60px_rgba(15,23,42,0.18)] backdrop-blur sm:w-[22rem]">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking Assistant</p>
+                    <h3 className="text-base font-bold text-slate-900">Smart trip help</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsAssistantOpen(false)}
+                    className="rounded-full p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                    aria-label="Close assistant"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <div className="mt-3 space-y-2 rounded-2xl bg-[#f7faf8] p-2">
+                  {assistantMessages.slice(-4).map((message) => (
+                    <div
+                      key={message.id}
+                      className={`max-w-[92%] rounded-2xl px-3 py-2 text-sm leading-5 ${
+                        message.role === "assistant"
+                          ? "bg-white text-slate-700"
+                          : "ml-auto bg-[var(--primary)] text-white"
+                      }`}
+                    >
+                      {message.text}
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleAssistantSuggestion("find-route")}
+                    className="rounded-full border border-[#cfe2d7] bg-[#f4faf6] px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    Find route
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAssistantSuggestion("compare-agencies")}
+                    className="rounded-full border border-[#cfe2d7] bg-[#f4faf6] px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    Compare agencies
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAssistantSuggestion("help-booking")}
+                    className="rounded-full border border-[#cfe2d7] bg-[#f4faf6] px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    How booking works
+                  </button>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <input
+                    value={assistantInput}
+                    onChange={(e) => setAssistantInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAssistantSend();
+                      }
+                    }}
+                    placeholder="Ask about routes, seats, or payment"
+                    className="min-w-0 flex-1 rounded-2xl border border-[#d4dfd7] bg-white px-3 py-2 text-sm outline-none"
+                  />
+                  <Button className="shrink-0 px-3" onClick={handleAssistantSend}>
+                    Send
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -329,6 +488,8 @@ export default function LandingPage() {
     </div>
   );
 }
+
+
 
 
 

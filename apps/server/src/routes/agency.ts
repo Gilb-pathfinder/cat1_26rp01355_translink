@@ -50,14 +50,14 @@ const scheduleSchema = z.object({
   departureAt: z.string().datetime(),
   arrivalAt: z.string().datetime(),
   seatCapacity: z.coerce.number().int().min(1).optional(),
-  status: z.string().optional().default("SCHEDULED")
+  status: z.enum(["SCHEDULED", "DELAYED", "CANCELLED", "COMPLETED"]).optional().default("SCHEDULED")
 });
 
 const scheduleUpdateSchema = z.object({
   departureAt: z.string().datetime().optional(),
   arrivalAt: z.string().datetime().optional(),
   price: z.coerce.number().min(1).optional(),
-  status: z.string().optional()
+  status: z.enum(["SCHEDULED", "DELAYED", "CANCELLED", "COMPLETED"]).optional()
 });
 
 const emptyStringToUndefined = (value: unknown) => {
@@ -501,7 +501,7 @@ router.patch("/schedules/:tripId", async (req, res) => {
 
 router.patch("/schedules/:tripId/status", async (req, res) => {
   const schema = z.object({
-    status: z.enum(["SCHEDULED", "CANCELLED", "DELAYED"])
+    status: z.enum(["SCHEDULED", "CANCELLED", "DELAYED", "COMPLETED"])
   });
   const parsed = schema.safeParse(req.body);
   if (parsed.success === false) {
@@ -747,6 +747,7 @@ router.get("/manifest/:tripId", async (req, res) => {
 });
 
 export default router;
+
 
 
 
