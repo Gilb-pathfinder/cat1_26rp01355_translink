@@ -35,7 +35,7 @@ model User {
   phone          String      @unique
   passwordHash   String
   role           UserRole
-  agencyId       String
+  agencyId       String?
   isActive       Boolean     @default(true)
   referralCode   String?     @unique @map("referral_code")
   createdBy      String?
@@ -45,7 +45,7 @@ model User {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  agency         Agency      @relation("AgencyMembers", fields: [agencyId], references: [id], onDelete: Cascade)
+  agency         Agency?     @relation("AgencyMembers", fields: [agencyId], references: [id], onDelete: Cascade)
   ownedAgency    Agency?     @relation("AgencyOwner")
   stationStaff   StationStaff?
   bookings       Booking[]
@@ -87,17 +87,36 @@ model Agency {
   buses          Bus[]
   drivers        Driver[]
   routes         Route[]
+  stations       Station[]
   trips          Trip[]
   bookings       Booking[]
+  serviceChargeConfig ServiceChargeConfig?
+  gainedFees     GainedFee[]
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
+}
+
+model Station {
+  id             String      @id @default(cuid())
+  name           String
+  city           String?
+  agencyId       String
+  agency         Agency      @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  staffMembers   StationStaff[]
+  trips          Trip[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([agencyId, name])
 }
 
 model StationStaff {
   id             String      @id @default(cuid())
   stationName    String
+  stationId      String?
   userId         String      @unique
   user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  station        Station?    @relation(fields: [stationId], references: [id], onDelete: SetNull)
   boardingLogs   BoardingLog[]
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
@@ -149,6 +168,7 @@ model Trip {
   routeId        String
   busId          String
   agencyId       String
+  stationId      String?
   departureAt    DateTime
   arrivalAt      DateTime
   price          Float
@@ -157,6 +177,7 @@ model Trip {
   route          Route       @relation(fields: [routeId], references: [id], onDelete: Cascade)
   bus            Bus         @relation(fields: [busId], references: [id], onDelete: Cascade)
   agency         Agency      @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  station        Station?    @relation(fields: [stationId], references: [id], onDelete: SetNull)
   seats          Seat[]
   bookings       Booking[]
   createdAt      DateTime    @default(now())
@@ -195,6 +216,7 @@ model Booking {
   seat             Seat           @relation(fields: [seatId], references: [id], onDelete: Cascade)
   payment          Payment?
   boardingLogs     BoardingLog[]
+  gainedFee        GainedFee?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 }
@@ -208,6 +230,7 @@ model Payment {
   providerRef      String
   status           String         @default("SUCCESS")
   booking          Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  gainedFee        GainedFee?
   createdAt        DateTime       @default(now())
 }
 
@@ -219,6 +242,41 @@ model SystemSetting {
   updatedAt  DateTime @updatedAt
 }
 
+model ServiceChargeConfig {
+  id         String   @id @default(cuid())
+  agencyId   String   @unique
+  rate       Float
+  isActive   Boolean  @default(true)
+  createdBy  String?
+  updatedBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  agency      Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  gainedFees  GainedFee[]
+}
+
+model GainedFee {
+  id                    String   @id @default(cuid())
+  paymentId             String   @unique
+  bookingId             String   @unique
+  agencyId              String
+  serviceChargeConfigId String?
+  rate                  Float
+  grossAmount           Float
+  feeAmount             Float
+  netAmount             Float
+  paidAt                DateTime
+  createdAt             DateTime @default(now())
+
+  payment             Payment              @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  booking             Booking              @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  agency              Agency               @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  serviceChargeConfig ServiceChargeConfig? @relation(fields: [serviceChargeConfigId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, paidAt])
+}
+
 model BoardingLog {
   id               String      @id @default(cuid())
   bookingId        String
@@ -228,3 +286,6 @@ model BoardingLog {
   booking          Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   staff            StationStaff @relation(fields: [staffId], references: [id], onDelete: Cascade)
 }
+
+
+

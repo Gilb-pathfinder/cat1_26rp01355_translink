@@ -11,7 +11,7 @@ const navItemsByLang: Record<string, { to: string; label: string }[]> = {
     { to: "/", label: "Home" },
     { to: "/routes", label: "Routes" },
     { to: "/help", label: "Help" },
-    { to: "/book", label: "Book Ticket" }
+    { to: "/book", label: "Buy Ticket" }
   ],
   rw: [
     { to: "/", label: "Urugo" },

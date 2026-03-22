@@ -161,6 +161,8 @@ const normalizeAgencyCard = (value: unknown): AgencyCard | null => {
   };
 };
 
+const heroImages = ["/images/bg2.png", "/images/bg1.png", "/images/bdbg.png"];
+
 const normalizeAgencyCards = (value: unknown): AgencyCard[] => {
   if (!Array.isArray(value)) return [];
   return value
@@ -198,20 +200,11 @@ export default function LandingPage() {
       return;
     }
 
-    const params = new URLSearchParams();
-    if (origin) params.set("origin", origin);
-    if (destination) params.set("destination", destination);
-    if (travelDate) params.set("date", travelDate);
-    if (passengers > 0) params.set("passengers", String(passengers));
-    navigate(`/routes?${params.toString()}`);
+    navigate("/routes", { state: { origin, destination, travelDate, passengers } });
   };
 
-  const handleRouteSearch = (from: string, to: string) => {
-    const params = new URLSearchParams();
-    params.set("origin", from);
-    params.set("destination", to);
-    params.set("date", travelDate || today);
-    navigate(`/routes?${params.toString()}`);
+  const handleRouteSearch = () => {
+    navigate("/routes", { state: { origin, destination, travelDate, passengers } });
   };
 
   const handleAssistantSuggestion = (action: "find-route" | "compare-agencies" | "help-booking") => {
@@ -283,7 +276,7 @@ export default function LandingPage() {
   useEffect(() => {
     const sliderTimer = window.setInterval(() => {
       setSlideIndex((prev) => prev + 1);
-    }, 2400);
+    }, 5000);
 
     return () => {
       window.clearInterval(sliderTimer);
@@ -332,12 +325,18 @@ export default function LandingPage() {
   return (
     <div className="space-y-0 pb-0">
       <section className="relative overflow-x-clip overflow-y-visible border border-[#d4dfd7] min-[380px]:min-h-[360px] lg:min-h-[320px]">
-        <div
-          className="tl-hero-motion absolute inset-0"
-          style={{
-            backgroundImage: `linear-gradient(90deg, rgba(246,251,248,0.82) 0%, rgba(246,251,248,0.68) 34%, rgba(246,251,248,0.28) 62%, rgba(15,23,42,0.08) 100%), url('${platformSettings.heroBackgroundImageUrl || "/images/bdbg.png"}')`
-          }}
-        />
+        <div className="absolute inset-0">
+          {heroImages.map((image, index) => (
+            <div
+              key={image}
+              className="tl-hero-motion absolute inset-0 transition-opacity duration-1000"
+              style={{
+                opacity: slideIndex % heroImages.length === index ? 1 : 0,
+                backgroundImage: `linear-gradient(90deg, rgba(246,251,248,0.82) 0%, rgba(246,251,248,0.68) 34%, rgba(246,251,248,0.28) 62%, rgba(15,23,42,0.08) 100%), url('${image}')`
+              }}
+            />
+          ))}
+        </div>
         <div className="relative z-10 px-3 py-3.5 sm:px-4 sm:py-4 md:px-4 md:py-3.5">
           <div className="flex min-h-[280px] flex-col justify-between gap-3 sm:min-h-[310px] md:min-h-[320px] md:flex-row md:items-start">
             <div className="max-w-xl pr-0 md:pr-24">
@@ -362,7 +361,7 @@ export default function LandingPage() {
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link to="/book">
-                  <Button className="rounded-lg px-4 py-2.5 text-sm">Book Ticket</Button>
+                  <Button className="rounded-lg px-4 py-2.5 text-sm">Buy Ticket</Button>
                 </Link>
                 <Link to="/auth/login" className="sm:hidden">
                   <Button variant="outline" className="rounded-lg border-[#cedad2] bg-white/90 px-4 py-2.5 text-sm">Get Started</Button>
@@ -489,7 +488,7 @@ export default function LandingPage() {
                     {route.from} to {route.to}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-slate-700">{route.price}</p>
-                  <Button className="mt-2 h-8 rounded-md px-3 text-xs" onClick={() => handleRouteSearch(route.from, route.to)}>
+                  <Button className="mt-2 h-8 rounded-md px-3 text-xs" onClick={() => handleRouteSearch()}>
                     View Buses
                   </Button>
                 </article>
@@ -552,4 +551,9 @@ export default function LandingPage() {
     </div>
   );
 }
+
+
+
+
+
 

@@ -26,6 +26,7 @@ import PassengerReportsPage from "@/pages/passenger/PassengerReportsPage";
 import AgencyDashboardPage from "@/pages/agency/AgencyDashboardPage";
 import AgencyRoutesPage from "@/pages/agency/AgencyRoutesPage";
 import AgencySchedulesPage from "@/pages/agency/AgencySchedulesPage";
+import AgencyStationsPage from "@/pages/agency/AgencyStationsPage";
 import AgencyFleetPage from "@/pages/agency/AgencyFleetPage";
 import AgencyPricingPage from "@/pages/agency/AgencyPricingPage";
 import AgencyPassengersPage from "@/pages/agency/AgencyPassengersPage";
@@ -39,14 +40,18 @@ import StaffScannerPage from "@/pages/staff/StaffScannerPage";
 import StaffBoardingPage from "@/pages/staff/StaffBoardingPage";
 import StaffLogsPage from "@/pages/staff/StaffLogsPage";
 import StaffReportsPage from "@/pages/staff/StaffReportsPage";
+import StaffTimetablePage from "@/pages/staff/StaffTimetablePage";
 
 import AdminDashboardPage from "@/pages/admin/AdminDashboardPage";
 import AdminUsersPage from "@/pages/admin/AdminUsersPage";
 import AdminAgenciesPage from "@/pages/admin/AdminAgenciesPage";
+import AdminStationsPage from "@/pages/admin/AdminStationsPage";
+import AdminPassengersPage from "@/pages/admin/AdminPassengersPage";
 import AdminTripsPage from "@/pages/admin/AdminTripsPage";
 import AdminPaymentsPage from "@/pages/admin/AdminPaymentsPage";
 import AdminNotificationsPage from "@/pages/admin/AdminNotificationsPage";
 import AdminCommissionsPage from "@/pages/admin/AdminCommissionsPage";
+import AdminGainedFeesPage from "@/pages/admin/AdminGainedFeesPage";
 import AdminReportsPage from "@/pages/admin/AdminReportsPage";
 import AdminSettingsPage from "@/pages/admin/AdminSettingsPage";
 
@@ -85,6 +90,7 @@ export const AppRoutes = () => {
           <Route index element={<AgencyDashboardPage />} />
           <Route path="routes" element={<AgencyRoutesPage />} />
           <Route path="schedules" element={<AgencySchedulesPage />} />
+          <Route path="stations" element={<AgencyStationsPage />} />
           <Route path="fleet" element={<AgencyFleetPage />} />
           <Route path="drivers" element={<AgencyDriversPage />} />
           <Route path="staff" element={<AgencyStaffPage />} />
@@ -98,6 +104,7 @@ export const AppRoutes = () => {
       <Route element={<ProtectedRoute roles={["STAFF"]} />}>
         <Route path="/staff" element={<DashboardLayout />}>
           <Route index element={<StaffDashboardPage />} />
+          <Route path="timetable" element={<StaffTimetablePage />} />
           <Route path="scanner" element={<StaffScannerPage />} />
           <Route path="boarding" element={<StaffBoardingPage />} />
           <Route path="logs" element={<StaffLogsPage />} />
@@ -110,10 +117,13 @@ export const AppRoutes = () => {
           <Route index element={<AdminDashboardPage />} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="agencies" element={<AdminAgenciesPage />} />
+          <Route path="stations" element={<AdminStationsPage />} />
+          <Route path="passengers" element={<AdminPassengersPage />} />
           <Route path="trips" element={<AdminTripsPage />} />
           <Route path="payments" element={<AdminPaymentsPage />} />
           <Route path="notifications" element={<AdminNotificationsPage />} />
           <Route path="commissions" element={<AdminCommissionsPage />} />
+          <Route path="gained-fees" element={<AdminGainedFeesPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>

@@ -140,7 +140,7 @@ export default function PassengerTicketsPage() {
           </select>
           <input type="date" value={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setFromDate(e.target.value); }} className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm" />
           <input type="date" value={toDate} min={fromDate} onChange={(e) => { setSelectedPreset("Custom range"); setToDate(e.target.value); }} className="h-10 rounded-md border border-[#d7e3db] bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none sm:px-3 sm:py-2 sm:text-sm" />
-          <Link to="/routes"><Button className="h-10 px-2 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm">Book Ticket</Button></Link>
+          <Link to="/routes"><Button className="h-10 px-2 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm">Buy Ticket</Button></Link>
         </div>
       </div>
 
@@ -169,7 +169,7 @@ export default function PassengerTicketsPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[12px] font-semibold leading-4 text-slate-900">{ticket.trip.route.origin} - {ticket.trip.route.destination}</p>
-                        <p className="mt-0.5 text-[9px] leading-3.5 text-[var(--muted)]">{ticket.bookingRef} · {ticket.trip.agency.name}</p>
+                        <p className="mt-0.5 text-[9px] leading-3.5 text-[var(--muted)]">{ticket.bookingRef} ï¿½ {ticket.trip.agency.name}</p>
                       </div>
                       <span className={`inline-flex rounded-full border px-2 py-0.5 text-[8px] font-semibold ${getStatusClassName(displayStatus)}`}>
                         {displayStatus}
@@ -236,7 +236,7 @@ export default function PassengerTicketsPage() {
                       </tr>
                     );
                   })}
-                  {filteredTickets.length === 0 && <tr><td colSpan={7} className="px-2 py-4 text-center text-[var(--muted)]">No tickets found for this date range.</td></tr>}
+                  {filteredTickets.length === 0 && <tr><td colSpan={8} className="px-2 py-4 text-center text-[var(--muted)]">No tickets found for this date range.</td></tr>}
                 </tbody>
               </table>
             </div>

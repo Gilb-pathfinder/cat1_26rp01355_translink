@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/services/api";
@@ -99,7 +99,6 @@ const toHourMinuteValue = (value: string) => {
 };
 
 export default function RouteSearchPage() {
-  const [searchParams] = useSearchParams();
   const [searched, setSearched] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingFilters, setIsLoadingFilters] = useState(true);
@@ -108,11 +107,11 @@ export default function RouteSearchPage() {
   const [allTrips, setAllTrips] = useState<RouteResult[]>([]);
   const [agencyOptions, setAgencyOptions] = useState<string[]>([]);
   const [allRouteOptions, setAllRouteOptions] = useState<RouteOption[]>([]);
-  const [origin, setOrigin] = useState(searchParams.get("origin") || "");
-  const [destination, setDestination] = useState(searchParams.get("destination") || "");
-  const [travelDate, setTravelDate] = useState(searchParams.get("date") || today);
-  const [busCompany, setBusCompany] = useState(searchParams.get("company") || "");
-  const [departure, setDeparture] = useState(searchParams.get("departure") || "");
+  const [origin, setOrigin] = useState("");
+  const [destination, setDestination] = useState("");
+  const [travelDate, setTravelDate] = useState(today);
+  const [busCompany, setBusCompany] = useState("");
+  const [departure, setDeparture] = useState("");
 
   const busCompanies = useMemo(
     () =>
@@ -204,11 +203,13 @@ export default function RouteSearchPage() {
       setIsLoadingFilters(true);
       try {
         const [tripsResponse, agenciesResponse, routeOptionsResponse] = await Promise.all([
-          api.get<RouteResult[]>("/public/routes"),
+          api.get<RouteResult[]>("/public/routes", { params: { date: travelDate } }),
           api.get<AgencyOption[]>("/public/agencies"),
           api.get<RouteOption[]>("/public/route-options")
         ]);
-        setAllTrips(normalizeRouteResults(tripsResponse.data));
+        const normalizedTrips = normalizeRouteResults(tripsResponse.data);
+        setAllTrips(normalizedTrips);
+        setResults(normalizedTrips);
         setAgencyOptions(normalizeAgencyNames(agenciesResponse.data));
         setAllRouteOptions(normalizeRouteOptions(routeOptionsResponse.data));
       } catch {
@@ -224,9 +225,6 @@ export default function RouteSearchPage() {
   }, []);
 
   useEffect(() => {
-    if (!searchParams.get("origin") && !searchParams.get("destination") && !searchParams.get("date")) {
-      return;
-    }
     void runSearch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -258,9 +256,10 @@ export default function RouteSearchPage() {
   }, [busCompanies, busCompany]);
 
   useEffect(() => {
-    if (!origin || !destination || !travelDate) {
+    if (!travelDate) {
       return;
     }
+
     void runSearch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busCompany, origin, destination, travelDate, departure]);
@@ -317,7 +316,7 @@ export default function RouteSearchPage() {
         </div>
       </Card>
 
-      {searched && (
+      {(searched || !isLoadingFilters) && (
         <Card>
           {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
           <table className="w-full text-sm">
@@ -354,3 +353,6 @@ export default function RouteSearchPage() {
     </div>
   );
 }
+
+
+

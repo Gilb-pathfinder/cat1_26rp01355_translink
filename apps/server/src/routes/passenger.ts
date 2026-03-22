@@ -149,6 +149,26 @@ router.post("/bookings/:bookingId/pay", async (req, res) => {
       data: { status: "PAID" }
     });
 
+    const config = await tx.serviceChargeConfig.findUnique({
+      where: { agencyId: booking.agencyId }
+    });
+    const rate = config?.isActive ? config.rate : 0;
+    const feeAmount = booking.trip.price * (rate / 100);
+
+    await tx.gainedFee.create({
+      data: {
+        paymentId: createdPayment.id,
+        bookingId: booking.id,
+        agencyId: booking.agencyId,
+        serviceChargeConfigId: config?.id,
+        rate,
+        grossAmount: booking.trip.price,
+        feeAmount,
+        netAmount: booking.trip.price - feeAmount,
+        paidAt: createdPayment.createdAt
+      }
+    });
+
     return createdPayment;
   });
 

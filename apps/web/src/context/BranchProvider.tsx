@@ -27,6 +27,10 @@ type PassengerTicketRouteRow = {
   } | null;
 };
 
+type StaffDashboardResponse = {
+  stationName?: string | null;
+};
+
 const DEFAULT_BRANCHES = ["Kigali", "Huye", "Rubavu", "Musanze"];
 
 const BranchContext = createContext<BranchContextValue>({
@@ -100,6 +104,20 @@ export const BranchProvider = ({ children }: { children: React.ReactNode }) => {
           applyOptions(nextOptions, "All Locations", false);
         } catch {
           applyOptions(["All Locations", ...DEFAULT_BRANCHES], "All Locations", false);
+        } finally {
+          if (!cancelled) setIsLoading(false);
+        }
+        return;
+      }
+
+      if (user.role === "STAFF") {
+        setIsLoading(true);
+        try {
+          const response = await api.get<StaffDashboardResponse>("/staff/dashboard");
+          const stationName = normalizeBranch(response.data.stationName) || DEFAULT_BRANCHES[0];
+          applyOptions([stationName], stationName, true);
+        } catch {
+          applyOptions(DEFAULT_BRANCHES, DEFAULT_BRANCHES[0], false);
         } finally {
           if (!cancelled) setIsLoading(false);
         }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Stat } from "@/components/ui/Stat";
 import { api } from "@/services/api";
+import { useAuth } from "@/context/AuthProvider";
 
 type AdminDashboardStats = {
   users: number;
@@ -124,6 +125,7 @@ const statusTone = (status: string) => {
 };
 
 export default function AdminDashboardPage() {
+  const { user } = useAuth();
   const defaultRange = getPresetValues("This month");
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -190,12 +192,14 @@ export default function AdminDashboardPage() {
 
   const overview = useMemo(() => {
     const approvedAgencies = filteredAgencies.filter((agency) => agency.status === "APPROVED").length;
-    const activeUsers = filteredUsers.filter((user) => user.isActive !== false).length;
+    const passengerUsers = filteredUsers.filter((user) => user.role === "PASSENGER" && user.isActive !== false).length;
+    const systemUsers = filteredUsers.filter((user) => user.role !== "PASSENGER" && user.isActive !== false).length;
     const todayTrips = filteredTrips.filter((trip) => isToday(trip.departureAt)).length;
     const pendingAgencies = filteredAgencies.filter((agency) => agency.status === "PENDING").length;
 
     return {
-      activeUsers,
+      passengerUsers,
+      systemUsers,
       approvedAgencies,
       todayTrips,
       pendingAgencies
@@ -221,8 +225,11 @@ export default function AdminDashboardPage() {
     <div className="space-y-3">
       <div className="flex flex-col gap-2 xl:flex-row xl:items-end xl:justify-between">
         <div className="flex flex-col gap-1">
-          <h2 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">Admin Dashboard</h2>
-          <p className="text-xs text-[var(--muted)] sm:text-sm">Live platform summary across users, agencies, bookings, and trips.</p>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h2 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">Platform Overview</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">Welcome {user?.fullName || "Admin"}</p>
+          </div>
+          <p className="text-xs text-[var(--muted)] sm:text-sm">Live platform metrics across users, agencies, bookings, and trips.</p>
         </div>
         <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-row sm:items-center">
           <select
@@ -267,8 +274,9 @@ export default function AdminDashboardPage() {
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Active Users" value={isLoading ? "..." : String(overview.activeUsers)} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <Stat label="Users" value={isLoading ? "..." : String(overview.systemUsers)} />
+        <Stat label="Passengers" value={isLoading ? "..." : String(overview.passengerUsers)} />
         <Stat label="Approved Agencies" value={isLoading ? "..." : String(overview.approvedAgencies)} />
         <Stat label="Trips Today" value={isLoading ? "..." : String(overview.todayTrips)} />
         <Stat label="Revenue" value={isLoading ? "..." : money(stats?.revenue || 0)} />
@@ -292,8 +300,13 @@ export default function AdminDashboardPage() {
               <tbody>
                 <tr className="border-b border-[#edf4ef]">
                   <td className="px-2 py-2 font-medium text-slate-900">Users in range</td>
-                  <td className="px-2 py-2 text-slate-900">{isLoading ? "..." : filteredUsers.length}</td>
-                  <td className="px-2 py-2 text-slate-600">{overview.activeUsers} active</td>
+                  <td className="px-2 py-2 text-slate-900">{isLoading ? "..." : overview.systemUsers}</td>
+                  <td className="px-2 py-2 text-slate-600">Admin, staff, and agency users</td>
+                </tr>
+                <tr className="border-b border-[#edf4ef]">
+                  <td className="px-2 py-2 font-medium text-slate-900">Passengers in range</td>
+                  <td className="px-2 py-2 text-slate-900">{isLoading ? "..." : overview.passengerUsers}</td>
+                  <td className="px-2 py-2 text-slate-600">Active passenger accounts only</td>
                 </tr>
                 <tr className="border-b border-[#edf4ef]">
                   <td className="px-2 py-2 font-medium text-slate-900">Agencies in range</td>

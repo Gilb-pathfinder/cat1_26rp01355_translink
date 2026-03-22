@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { Router } from "express";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -5,6 +6,15 @@ import { prisma } from "../prisma.js";
 import { generateUniqueReferralCode } from "../utils/referral.js";
 
 const router = Router();
+
+type ManualStationRow = {
+  id: string;
+  name: string;
+  city: string | null;
+  agencyId: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 const routeSchema = z.object({
   origin: z.string().min(2),
@@ -44,9 +54,15 @@ const driverSchema = z.object({
   status: z.enum(["ACTIVE", "INACTIVE"]).optional().default("ACTIVE")
 });
 
+const stationSchema = z.object({
+  name: z.string().min(2),
+  city: z.string().min(2).optional()
+});
+
 const scheduleSchema = z.object({
   routeId: z.string().min(1),
   busId: z.string().min(1),
+  stationId: z.string().min(1),
   departureAt: z.string().datetime(),
   arrivalAt: z.string().datetime(),
   seatCapacity: z.coerce.number().int().min(1).optional(),
@@ -71,6 +87,19 @@ const optionalPhoneString = () => z.preprocess(emptyStringToUndefined, z.string(
 const optionalEmailString = () => z.preprocess(emptyStringToUndefined, z.string().email().optional());
 const optionalUrlString = () => z.preprocess(emptyStringToUndefined, z.string().url().optional());
 const optionalMaxString = (max: number) => z.preprocess(emptyStringToUndefined, z.string().max(max).optional());
+
+const updateStaffSchema = z.object({
+  fullName: z.string().min(2).optional(),
+  phone: z.string().min(9).optional(),
+  email: z.string().email().nullable().optional(),
+  password: z.string().min(6).optional(),
+  stationId: z.string().min(1).optional(),
+  isActive: z.boolean().optional()
+});
+
+const staffStatusSchema = z.object({
+  isActive: z.boolean()
+});
 
 const settingsSchema = z.object({
   agencyName: optionalTrimmedString(),
@@ -423,6 +452,60 @@ router.post("/drivers", async (req, res) => {
   return res.status(201).json(driver);
 });
 
+router.get("/stations", async (req, res) => {
+  const agency = await getCurrentAgency(req.auth!.userId);
+  if (!agency) {
+    return res.status(404).json({ message: "Agency not found" });
+  }
+  const stations = await prisma.$queryRaw<ManualStationRow[]>`
+    SELECT "id", "name", "city", "agencyId", "createdAt", "updatedAt"
+    FROM "Station"
+    WHERE "agencyId" = ${agency.id} AND "isManual" = true
+    ORDER BY "createdAt" DESC
+  `;
+  return res.json(stations);
+});
+
+router.post("/stations", async (req, res) => {
+  const parsed = stationSchema.safeParse(req.body);
+  if (parsed.success === false) {
+    return res.status(400).json(parsed.error.flatten());
+  }
+
+  const agency = await getCurrentAgency(req.auth!.userId);
+  if (!agency) {
+    return res.status(404).json({ message: "Agency not found" });
+  }
+
+  const existingStation = await prisma.$queryRaw<ManualStationRow[]>`
+    SELECT "id", "name", "city", "agencyId", "createdAt", "updatedAt"
+    FROM "Station"
+    WHERE "agencyId" = ${agency.id} AND lower("name") = lower(${parsed.data.name})
+    LIMIT 1
+  `;
+
+  if (existingStation[0]) {
+    const station = await prisma.$queryRaw<ManualStationRow[]>`
+      UPDATE "Station"
+      SET "isManual" = true,
+          "city" = ${parsed.data.city || parsed.data.name},
+          "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "id" = ${existingStation[0].id}
+      RETURNING "id", "name", "city", "agencyId", "createdAt", "updatedAt"
+    `;
+
+    return res.status(201).json(station[0]);
+  }
+
+  const station = await prisma.$queryRaw<ManualStationRow[]>`
+    INSERT INTO "Station" ("id", "name", "city", "agencyId", "isManual", "createdAt", "updatedAt")
+    VALUES (${randomUUID()}, ${parsed.data.name}, ${parsed.data.city || parsed.data.name}, ${agency.id}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    RETURNING "id", "name", "city", "agencyId", "createdAt", "updatedAt"
+  `;
+
+  return res.status(201).json(station[0]);
+});
+
 router.get("/schedules", async (req, res) => {
   const agency = await getCurrentAgency(req.auth!.userId);
   if (!agency) {
@@ -430,7 +513,7 @@ router.get("/schedules", async (req, res) => {
   }
   const schedules = await prisma.trip.findMany({
     where: { agencyId: agency.id },
-    include: { route: true, bus: true },
+    include: { route: true, bus: true, station: true },
     orderBy: { departureAt: "desc" }
   });
   return res.json(schedules);
@@ -457,11 +540,22 @@ router.post("/schedules", async (req, res) => {
     return res.status(404).json({ message: "Bus not found for this agency." });
   }
 
+  const station = await prisma.$queryRaw<ManualStationRow[]>`
+    SELECT "id", "name", "city", "agencyId", "createdAt", "updatedAt"
+    FROM "Station"
+    WHERE "id" = ${parsed.data.stationId} AND "agencyId" = ${agency.id} AND "isManual" = true
+    LIMIT 1
+  `;
+  if (!station[0]) {
+    return res.status(404).json({ message: "Station not found for this agency." });
+  }
+
   const trip = await prisma.trip.create({
     data: {
       routeId: parsed.data.routeId,
       busId: parsed.data.busId,
       agencyId: agency.id,
+      stationId: station[0].id,
       departureAt: new Date(parsed.data.departureAt),
       arrivalAt: new Date(parsed.data.arrivalAt),
       price: route.basePrice,
@@ -478,7 +572,7 @@ router.post("/schedules", async (req, res) => {
 
   const fullTrip = await prisma.trip.findUnique({
     where: { id: trip.id },
-    include: { route: true, bus: true }
+    include: { route: true, bus: true, station: true }
   });
 
   return res.status(201).json(fullTrip);
@@ -510,7 +604,7 @@ router.patch("/schedules/:tripId", async (req, res) => {
       price: parsed.data.price ?? undefined,
       status: parsed.data.status ?? undefined
     },
-    include: { route: true, bus: true }
+    include: { route: true, bus: true, station: true }
   });
 
   return res.json(updated);
@@ -612,13 +706,14 @@ router.get("/staff", async (req, res) => {
 
   const rows = await prisma.user.findMany({
     where: { role: "STAFF", agencyId: agency.id, deletedAt: null },
-    include: { stationStaff: true },
+    include: { stationStaff: { include: { station: true } } },
     orderBy: { createdAt: "desc" }
   });
 
   const staff = rows.map((row) => ({
     id: row.id,
-    stationName: row.stationStaff?.stationName || "-",
+    stationId: row.stationStaff?.stationId || null,
+    stationName: row.stationStaff?.station?.name || row.stationStaff?.stationName || "-",
     createdAt: row.createdAt,
     user: {
       id: row.id,
@@ -638,7 +733,7 @@ router.post("/staff", async (req, res) => {
     phone: z.string().min(9),
     email: z.string().email().optional(),
     password: z.string().min(6),
-    stationName: z.string().min(2)
+    stationId: z.string().min(1)
   });
 
   const parsed = schema.safeParse(req.body);
@@ -651,13 +746,23 @@ router.post("/staff", async (req, res) => {
     return res.status(404).json({ message: "Agency not found for current user" });
   }
 
-  const { fullName, phone, email, password, stationName } = parsed.data;
+  const { fullName, phone, email, password, stationId } = parsed.data;
 
   const existingUser = await prisma.user.findFirst({
     where: { OR: [{ phone }, email ? { email } : undefined].filter(Boolean) as any }
   });
   if (existingUser) {
     return res.status(409).json({ message: "User with this phone/email already exists." });
+  }
+
+  const station = await prisma.$queryRaw<ManualStationRow[]>`
+    SELECT "id", "name", "city", "agencyId", "createdAt", "updatedAt"
+    FROM "Station"
+    WHERE "id" = ${stationId} AND "agencyId" = ${agency.id} AND "isManual" = true
+    LIMIT 1
+  `;
+  if (!station[0]) {
+    return res.status(404).json({ message: "Station not found for this agency." });
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -678,7 +783,8 @@ router.post("/staff", async (req, res) => {
 
     return tx.stationStaff.create({
       data: {
-        stationName,
+        stationName: station[0].name,
+        stationId: station[0].id,
         userId: user.id
       },
       include: { user: true }
@@ -697,6 +803,152 @@ router.post("/staff", async (req, res) => {
       isActive: created.user.isActive
     }
   });
+});
+
+router.patch("/staff/:userId", async (req, res) => {
+  const parsed = updateStaffSchema.safeParse(req.body);
+  if (parsed.success === false) {
+    return res.status(400).json(parsed.error.flatten());
+  }
+
+  const agency = await getCurrentAgency(req.auth!.userId);
+  if (!agency) {
+    return res.status(404).json({ message: "Agency not found for current user" });
+  }
+
+  const existingStaff = await prisma.user.findFirst({
+    where: { id: req.params.userId, role: "STAFF", agencyId: agency.id, deletedAt: null },
+    include: { stationStaff: true }
+  });
+  if (!existingStaff) {
+    return res.status(404).json({ message: "Staff user not found for this agency." });
+  }
+
+  if (parsed.data.phone && parsed.data.phone !== existingStaff.phone) {
+    const phoneTaken = await prisma.user.findFirst({ where: { phone: parsed.data.phone, id: { not: existingStaff.id } } });
+    if (phoneTaken) {
+      return res.status(409).json({ message: "Phone number already exists." });
+    }
+  }
+
+  if (parsed.data.email !== undefined && parsed.data.email !== existingStaff.email) {
+    if (parsed.data.email) {
+      const emailTaken = await prisma.user.findFirst({ where: { email: parsed.data.email, id: { not: existingStaff.id } } });
+      if (emailTaken) {
+        return res.status(409).json({ message: "Email already exists." });
+      }
+    }
+  }
+
+  let station = null;
+  if (parsed.data.stationId) {
+    const rows = await prisma.$queryRaw<ManualStationRow[]>`
+      SELECT "id", "name", "city", "agencyId", "createdAt", "updatedAt"
+      FROM "Station"
+      WHERE "id" = ${parsed.data.stationId} AND "agencyId" = ${agency.id} AND "isManual" = true
+      LIMIT 1
+    `;
+    station = rows[0] || null;
+    if (!station) {
+      return res.status(404).json({ message: "Station not found for this agency." });
+    }
+  }
+
+  const passwordHash = parsed.data.password ? await bcrypt.hash(parsed.data.password, 10) : undefined;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { id: existingStaff.id },
+      data: {
+        fullName: parsed.data.fullName ?? undefined,
+        phone: parsed.data.phone ?? undefined,
+        email: parsed.data.email === undefined ? undefined : parsed.data.email,
+        passwordHash,
+        isActive: parsed.data.isActive ?? undefined,
+        updatedBy: req.auth?.userId || null
+      }
+    });
+
+    if (station && existingStaff.stationStaff) {
+      await tx.stationStaff.update({
+        where: { userId: existingStaff.id },
+        data: {
+          stationId: station.id,
+          stationName: station.name
+        }
+      });
+    }
+
+    return tx.user.findUnique({
+      where: { id: user.id },
+      include: { stationStaff: { include: { station: true } } }
+    });
+  });
+
+  return res.json({
+    id: updated!.id,
+    stationId: updated!.stationStaff?.stationId || null,
+    stationName: updated!.stationStaff?.station?.name || updated!.stationStaff?.stationName || "-",
+    createdAt: updated!.createdAt,
+    user: {
+      id: updated!.id,
+      fullName: updated!.fullName,
+      phone: updated!.phone,
+      email: updated!.email,
+      isActive: updated!.isActive
+    }
+  });
+});
+
+router.patch("/staff/:userId/status", async (req, res) => {
+  const parsed = staffStatusSchema.safeParse(req.body);
+  if (parsed.success === false) {
+    return res.status(400).json(parsed.error.flatten());
+  }
+
+  const agency = await getCurrentAgency(req.auth!.userId);
+  if (!agency) {
+    return res.status(404).json({ message: "Agency not found for current user" });
+  }
+
+  const staffUser = await prisma.user.findFirst({
+    where: { id: req.params.userId, role: "STAFF", agencyId: agency.id, deletedAt: null }
+  });
+  if (!staffUser) {
+    return res.status(404).json({ message: "Staff user not found for this agency." });
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: staffUser.id },
+    data: { isActive: parsed.data.isActive, updatedBy: req.auth?.userId || null }
+  });
+
+  return res.json({ id: updated.id, isActive: updated.isActive });
+});
+
+router.delete("/staff/:userId", async (req, res) => {
+  const agency = await getCurrentAgency(req.auth!.userId);
+  if (!agency) {
+    return res.status(404).json({ message: "Agency not found for current user" });
+  }
+
+  const staffUser = await prisma.user.findFirst({
+    where: { id: req.params.userId, role: "STAFF", agencyId: agency.id, deletedAt: null }
+  });
+  if (!staffUser) {
+    return res.status(404).json({ message: "Staff user not found for this agency." });
+  }
+
+  await prisma.user.update({
+    where: { id: staffUser.id },
+    data: {
+      isActive: false,
+      deletedAt: new Date(),
+      deletedBy: req.auth?.userId || null
+    }
+  });
+
+  return res.status(204).send();
 });
 
 router.get("/settings", async (req, res) => {
@@ -764,6 +1016,9 @@ router.get("/manifest/:tripId", async (req, res) => {
 });
 
 export default router;
+
+
+
 
 
 

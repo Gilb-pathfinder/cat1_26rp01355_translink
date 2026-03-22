@@ -182,7 +182,7 @@ export default function AgencyFleetPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <h2 className="text-3xl font-extrabold text-slate-900">Fleet Management</h2>
+          <h2 className="text-3xl font-extrabold text-slate-900">Bus Management</h2>
           <p className="text-sm text-[var(--muted)]">Manage buses and assigned drivers in one place.</p>
         </div>
         <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-row sm:items-center">
@@ -230,7 +230,7 @@ export default function AgencyFleetPage() {
 
       <Card>
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-bold">Fleet Buses</h3>
+          <h3 className="text-lg font-bold">Managed Buses</h3>
           <span className="text-sm text-[var(--muted)]">{filteredBuses.length} total</span>
         </div>
         {isLoading ? (

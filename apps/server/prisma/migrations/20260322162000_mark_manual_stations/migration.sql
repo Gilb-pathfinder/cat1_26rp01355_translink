@@ -1,0 +1,2 @@
+ALTER TABLE "Station"
+ADD COLUMN "isManual" BOOLEAN NOT NULL DEFAULT false;

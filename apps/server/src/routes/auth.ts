@@ -22,16 +22,9 @@ router.post("/register", async (req, res) => {
     return res.status(400).json(parsed.error.flatten());
   }
 
-  const { fullName, phone, email, password, role, agencyId } = parsed.data;
+  const { fullName, phone, email, password, role } = parsed.data;
   if (role === "AGENCY" || role === "ADMIN" || role === "STAFF") {
     return res.status(403).json({ message: "Only passenger self-registration is allowed. Other roles are created by admin/agency." });
-  }
-
-  const agency = agencyId
-    ? await prisma.agency.findUnique({ where: { id: agencyId } })
-    : await prisma.agency.findFirst({ where: { status: "APPROVED" }, orderBy: { createdAt: "asc" } });
-  if (!agency) {
-    return res.status(400).json({ message: "No agency available for registration." });
   }
 
   const existing = await prisma.user.findFirst({
@@ -50,7 +43,6 @@ router.post("/register", async (req, res) => {
       email,
       passwordHash,
       role,
-      agencyId: agency.id,
       referralCode: await generateUniqueReferralCode(prisma)
     }
   });

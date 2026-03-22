@@ -34,7 +34,7 @@ const createUserSchema = z.object({
   email: z.string().email().optional(),
   password: z.string().min(6),
   role: z.enum(["PASSENGER", "AGENCY", "STAFF", "ADMIN"]),
-  agencyId: z.string().min(1)
+  agencyId: z.string().min(1).optional()
 });
 const updateUserSchema = z.object({
   fullName: z.string().min(2).optional(),
@@ -48,8 +48,11 @@ const updateUserSchema = z.object({
 const commissionRateSchema = z.object({
   commissionRate: z.coerce.number().min(0).max(100)
 });
+
+const roleRequiresAgency = (role: "PASSENGER" | "AGENCY" | "STAFF" | "ADMIN") => role === "AGENCY" || role === "STAFF";
+
 const tripSchema = z.object({
-  agencyId: z.string().min(1),
+  agencyId: z.string().min(1).optional(),
   routeId: z.string().min(1),
   busId: z.string().min(1),
   departureAt: z.string().datetime(),
@@ -137,6 +140,12 @@ type AdminNotificationItem = {
   type: "Action Required" | "Warning" | "Info" | "Update";
   createdAt: Date;
   time: string;
+  isRead: boolean;
+};
+
+type AdminNotificationState = {
+  readIds: string[];
+  deletedIds: string[];
 };
 
 const formatNotificationTime = (date: Date) => {
@@ -150,7 +159,36 @@ const formatNotificationTime = (date: Date) => {
   return `${diffDays} day${diffDays === 1 ? "" : "s"} ago`;
 };
 
-const buildAdminNotifications = async () => {
+const getAdminNotificationStateKey = (userId: string) => "admin-notifications-state:" + userId;
+
+const getAdminNotificationState = async (userId: string): Promise<AdminNotificationState> => {
+  const record = await prisma.systemSetting.findUnique({
+    where: { key: getAdminNotificationStateKey(userId) }
+  });
+
+  if (!record?.value || typeof record.value !== "object" || Array.isArray(record.value)) {
+    return { readIds: [], deletedIds: [] };
+  }
+
+  const value = record.value as { readIds?: unknown; deletedIds?: unknown };
+  return {
+    readIds: Array.isArray(value.readIds) ? value.readIds.filter((item): item is string => typeof item === "string") : [],
+    deletedIds: Array.isArray(value.deletedIds) ? value.deletedIds.filter((item): item is string => typeof item === "string") : []
+  };
+};
+
+const saveAdminNotificationState = async (userId: string, state: AdminNotificationState) => {
+  await prisma.systemSetting.upsert({
+    where: { key: getAdminNotificationStateKey(userId) },
+    update: { value: state },
+    create: {
+      key: getAdminNotificationStateKey(userId),
+      value: state
+    }
+  });
+};
+
+const buildAdminNotifications = async (userId: string) => {
   const now = new Date();
   const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
   const twoHoursAgo = new Date(now.getTime() - 2 * 60 * 60 * 1000);
@@ -163,7 +201,8 @@ const buildAdminNotifications = async () => {
     bookingsLastHour,
     bookingsPrevHour,
     weeklyPayments,
-    resolvedToday
+    approvedTodayAgencies,
+    notificationState
   ] = await Promise.all([
     prisma.agency.findMany({
       where: { deletedAt: null, status: "PENDING" },
@@ -188,10 +227,16 @@ const buildAdminNotifications = async () => {
       orderBy: { createdAt: "desc" },
       select: { id: true, amount: true, createdAt: true }
     }),
-    prisma.agency.count({
-      where: { deletedAt: null, status: "APPROVED", updatedAt: { gte: todayStart } }
-    })
+    prisma.agency.findMany({
+      where: { deletedAt: null, status: "APPROVED", updatedAt: { gte: todayStart } },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, agencyName: true, name: true, updatedAt: true }
+    }),
+    getAdminNotificationState(userId)
   ]);
+
+  const readIds = new Set(notificationState.readIds);
+  const deletedIds = new Set(notificationState.deletedIds);
 
   const notifications: AdminNotificationItem[] = pendingAgencies.map((agency) => ({
     id: `agency-${agency.id}`,
@@ -199,17 +244,20 @@ const buildAdminNotifications = async () => {
     detail: `${agency.agencyName || agency.name} submitted documents for verification.`,
     type: "Action Required",
     createdAt: agency.createdAt,
-    time: formatNotificationTime(agency.createdAt)
+    time: formatNotificationTime(agency.createdAt),
+    isRead: readIds.has(`agency-${agency.id}`)
   }));
 
   for (const payment of recentPendingPayments) {
+    const id = `payment-${payment.id}`;
     notifications.push({
-      id: `payment-${payment.id}`,
+      id,
       title: "Payment Gateway Delay",
       detail: `${payment.method.replace(/_/g, " ")} payment is still ${payment.status.toLowerCase()}.`,
       type: "Warning",
       createdAt: payment.createdAt,
-      time: formatNotificationTime(payment.createdAt)
+      time: formatNotificationTime(payment.createdAt),
+      isRead: readIds.has(id)
     });
   }
 
@@ -218,8 +266,9 @@ const buildAdminNotifications = async () => {
       bookingsPrevHour > 0
         ? Math.round(((bookingsLastHour - bookingsPrevHour) / bookingsPrevHour) * 100)
         : 100;
+    const id = `traffic-bookings-${now.toISOString().slice(0, 13)}`;
     notifications.push({
-      id: "traffic-bookings",
+      id,
       title: "High Traffic Notice",
       detail:
         bookingsPrevHour > 0
@@ -227,33 +276,54 @@ const buildAdminNotifications = async () => {
           : `Trip booking volume reached ${bookingsLastHour} bookings in the last hour.`,
       type: "Info",
       createdAt: now,
-      time: formatNotificationTime(now)
+      time: formatNotificationTime(now),
+      isRead: readIds.has(id)
     });
   }
 
   if (weeklyPayments.length > 0) {
     const latestWeeklyPayment = weeklyPayments[0];
     const weeklyRevenue = weeklyPayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const id = `weekly-revenue-${latestWeeklyPayment.createdAt.toISOString().slice(0, 10)}`;
     notifications.push({
-      id: "weekly-revenue",
+      id,
       title: "Weekly Revenue Report Ready",
       detail: `This week's successful payments total ${Math.round(weeklyRevenue).toLocaleString("en-US")} RWF.`,
       type: "Update",
       createdAt: latestWeeklyPayment.createdAt,
-      time: formatNotificationTime(latestWeeklyPayment.createdAt)
+      time: formatNotificationTime(latestWeeklyPayment.createdAt),
+      isRead: readIds.has(id)
+    });
+  }
+
+  if (approvedTodayAgencies.length > 0) {
+    const latestApprovedAgency = approvedTodayAgencies[0];
+    const id = `resolved-agencies-${todayStart.toISOString().slice(0, 10)}`;
+    notifications.push({
+      id,
+      title: "Agency Approvals Completed",
+      detail:
+        approvedTodayAgencies.length === 1
+          ? `${latestApprovedAgency.agencyName || latestApprovedAgency.name} was approved today.`
+          : `${approvedTodayAgencies.length} agencies were approved today. Latest approval: ${latestApprovedAgency.agencyName || latestApprovedAgency.name}.`,
+      type: "Update",
+      createdAt: latestApprovedAgency.updatedAt,
+      time: formatNotificationTime(latestApprovedAgency.updatedAt),
+      isRead: readIds.has(id)
     });
   }
 
   const orderedNotifications = notifications
+    .filter((item) => !deletedIds.has(item.id))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 20);
 
   return {
     notifications: orderedNotifications,
     stats: {
-      unread: orderedNotifications.length,
+      unread: orderedNotifications.filter((item) => !item.isRead).length,
       actionRequired: orderedNotifications.filter((item) => item.type === "Action Required").length,
-      resolvedToday
+      resolvedToday: approvedTodayAgencies.length
     }
   };
 };
@@ -276,9 +346,112 @@ router.get("/dashboard", async (_req, res) => {
   });
 });
 
-router.get("/notifications", async (_req, res) => {
-  const payload = await buildAdminNotifications();
+router.get("/reports", async (req, res) => {
+  const from = typeof req.query.from === "string" ? req.query.from : "";
+  const to = typeof req.query.to === "string" ? req.query.to : "";
+
+  if (!from || !to) {
+    return res.status(400).json({ message: "from and to query parameters are required." });
+  }
+
+  const fromDate = new Date(from + "T00:00:00");
+  const toDate = new Date(to + "T23:59:59.999");
+
+  if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime())) {
+    return res.status(400).json({ message: "Invalid date range." });
+  }
+
+  const [
+    totalUsers,
+    passengerUsers,
+    systemUsers,
+    totalAgencies,
+    approvedAgencies,
+    pendingAgencies,
+    totalTrips,
+    totalBookings,
+    paidBookings,
+    successfulPayments,
+    gainedFees
+  ] = await Promise.all([
+    prisma.user.count({ where: { deletedAt: null, createdAt: { gte: fromDate, lte: toDate } } }),
+    prisma.user.count({ where: { deletedAt: null, role: "PASSENGER", createdAt: { gte: fromDate, lte: toDate } } }),
+    prisma.user.count({ where: { deletedAt: null, role: { not: "PASSENGER" }, createdAt: { gte: fromDate, lte: toDate } } }),
+    prisma.agency.count({ where: { deletedAt: null, createdAt: { gte: fromDate, lte: toDate } } }),
+    prisma.agency.count({ where: { deletedAt: null, status: "APPROVED", createdAt: { gte: fromDate, lte: toDate } } }),
+    prisma.agency.count({ where: { deletedAt: null, status: "PENDING", createdAt: { gte: fromDate, lte: toDate } } }),
+    prisma.trip.count({ where: { departureAt: { gte: fromDate, lte: toDate } } }),
+    prisma.booking.count({ where: { createdAt: { gte: fromDate, lte: toDate } } }),
+    prisma.booking.count({ where: { createdAt: { gte: fromDate, lte: toDate }, status: "PAID" } }),
+    prisma.payment.aggregate({
+      where: { status: "SUCCESS", createdAt: { gte: fromDate, lte: toDate } },
+      _sum: { amount: true }
+    }),
+    prisma.gainedFee.aggregate({
+      where: { paidAt: { gte: fromDate, lte: toDate } },
+      _sum: { feeAmount: true, netAmount: true }
+    })
+  ]);
+
+  return res.json({
+    range: { from, to },
+    overview: {
+      totalUsers,
+      passengerUsers,
+      systemUsers,
+      totalAgencies,
+      approvedAgencies,
+      pendingAgencies,
+      totalTrips,
+      totalBookings,
+      paidBookings,
+      revenue: successfulPayments._sum.amount || 0,
+      gainedFees: gainedFees._sum.feeAmount || 0,
+      netToAgencies: gainedFees._sum.netAmount || 0
+    }
+  });
+});
+
+router.get("/notifications", async (req, res) => {
+  const userId = req.auth?.userId;
+  if (!userId) {
+    return res.status(401).json({ message: "Unauthorized." });
+  }
+
+  const payload = await buildAdminNotifications(userId);
   return res.json(payload);
+});
+
+router.patch("/notifications/:notificationId/read", async (req, res) => {
+  const userId = req.auth?.userId;
+  if (!userId) {
+    return res.status(401).json({ message: "Unauthorized." });
+  }
+
+  const state = await getAdminNotificationState(userId);
+  const readIds = Array.from(new Set([...state.readIds, req.params.notificationId]));
+  await saveAdminNotificationState(userId, {
+    readIds,
+    deletedIds: state.deletedIds
+  });
+
+  return res.status(204).send();
+});
+
+router.delete("/notifications/:notificationId", async (req, res) => {
+  const userId = req.auth?.userId;
+  if (!userId) {
+    return res.status(401).json({ message: "Unauthorized." });
+  }
+
+  const state = await getAdminNotificationState(userId);
+  const deletedIds = Array.from(new Set([...state.deletedIds, req.params.notificationId]));
+  await saveAdminNotificationState(userId, {
+    readIds: state.readIds,
+    deletedIds
+  });
+
+  return res.status(204).send();
 });
 
 router.get("/settings", async (_req, res) => {
@@ -310,6 +483,55 @@ router.put("/settings", async (req, res) => {
   return res.json(settings.value);
 });
 
+router.get("/stations", async (_req, res) => {
+  const stations = await prisma.$queryRaw<Array<{
+    id: string;
+    name: string;
+    city: string | null;
+    createdAt: Date;
+    agencyId: string;
+    agencyName: string | null;
+    fallbackName: string;
+    agencyCity: string | null;
+    staffCount: number | bigint;
+    timetableCount: number | bigint;
+  }>>`
+    SELECT
+      s."id",
+      s."name",
+      s."city",
+      s."createdAt",
+      a."id" AS "agencyId",
+      a."agencyName" AS "agencyName",
+      a."name" AS "fallbackName",
+      a."city" AS "agencyCity",
+      COUNT(DISTINCT ss."id") AS "staffCount",
+      COUNT(DISTINCT t."id") AS "timetableCount"
+    FROM "Station" s
+    JOIN "Agency" a ON a."id" = s."agencyId"
+    LEFT JOIN "StationStaff" ss ON ss."stationId" = s."id"
+    LEFT JOIN "Trip" t ON t."stationId" = s."id"
+    WHERE s."isManual" = true
+    GROUP BY s."id", a."id"
+    ORDER BY s."createdAt" DESC
+  `;
+
+  return res.json(stations.map((station) => ({
+    id: station.id,
+    name: station.name,
+    city: station.city,
+    createdAt: station.createdAt,
+    agency: {
+      id: station.agencyId,
+      name: station.fallbackName,
+      agencyName: station.agencyName,
+      city: station.agencyCity
+    },
+    staffCount: Number(station.staffCount),
+    timetableCount: Number(station.timetableCount)
+  })));
+});
+
 router.get("/agencies", async (_req, res) => {
   const data = await prisma.agency.findMany({
     where: { deletedAt: null },
@@ -319,8 +541,9 @@ router.get("/agencies", async (_req, res) => {
   return res.json(data);
 });
 
-router.get("/commissions", async (_req, res) => {
-  const [agencies, payments] = await Promise.all([
+const getCommissionData = async () => {
+
+  const [agencies, gainedFees] = await Promise.all([
     prisma.agency.findMany({
       where: { deletedAt: null },
       select: {
@@ -330,17 +553,21 @@ router.get("/commissions", async (_req, res) => {
         agencyCode: true,
         city: true,
         status: true,
-        commissionRate: true
+        serviceChargeConfig: {
+          select: {
+            id: true,
+            rate: true,
+            isActive: true
+          }
+        }
       },
       orderBy: { createdAt: "desc" }
     }),
-    prisma.payment.findMany({
-      where: { status: "SUCCESS" },
+    prisma.gainedFee.findMany({
       include: {
         booking: {
           select: {
             bookingRef: true,
-            agencyId: true,
             passengerName: true,
             trip: {
               select: {
@@ -353,24 +580,29 @@ router.get("/commissions", async (_req, res) => {
               }
             }
           }
+        },
+        agency: {
+          select: {
+            name: true,
+            agencyName: true
+          }
         }
       },
-      orderBy: { createdAt: "desc" }
+      orderBy: { paidAt: "desc" }
     })
   ]);
 
-  const agencyMap = new Map(agencies.map((agency) => [agency.id, agency]));
-
   const agencySummaries = agencies.map((agency) => {
-    const agencyPayments = payments.filter((payment) => payment.booking.agencyId === agency.id);
-    const paidTickets = agencyPayments.length;
-    const grossRevenue = agencyPayments.reduce((sum, payment) => sum + payment.amount, 0);
-    const rate = agency.commissionRate || 0;
-    const commissionAmount = grossRevenue * (rate / 100);
-    const netRevenue = grossRevenue - commissionAmount;
+    const agencyFees = gainedFees.filter((fee) => fee.agencyId === agency.id);
+    const paidTickets = agencyFees.length;
+    const grossRevenue = agencyFees.reduce((sum, fee) => sum + fee.grossAmount, 0);
+    const commissionAmount = agencyFees.reduce((sum, fee) => sum + fee.feeAmount, 0);
+    const netRevenue = agencyFees.reduce((sum, fee) => sum + fee.netAmount, 0);
+    const rate = agency.serviceChargeConfig?.rate ?? 0;
 
     return {
       ...agency,
+      commissionRate: rate,
       paidTickets,
       grossRevenue,
       commissionAmount,
@@ -382,7 +614,7 @@ router.get("/commissions", async (_req, res) => {
   const overview = agencySummaries.reduce(
     (acc, agency) => {
       acc.totalAgencies += 1;
-      if ((agency.commissionRate || 0) > 0) acc.configuredAgencies += 1;
+      if (agency.serviceChargeConfig?.rate > 0) acc.configuredAgencies += 1;
       acc.totalGrossRevenue += agency.grossRevenue;
       acc.totalCommissionAmount += agency.commissionAmount;
       acc.totalNetRevenue += agency.netRevenue;
@@ -399,29 +631,48 @@ router.get("/commissions", async (_req, res) => {
     }
   );
 
-  const recentTickets = payments.slice(0, 12).map((payment) => {
-    const agency = agencyMap.get(payment.booking.agencyId);
-    const rate = agency?.commissionRate || 0;
-    const commissionAmount = payment.amount * (rate / 100);
+  const recentTickets = gainedFees.slice(0, 12).map((fee) => ({
+    id: fee.id,
+    paidAt: fee.paidAt,
+    bookingRef: fee.booking.bookingRef,
+    passengerName: fee.booking.passengerName,
+    agencyName: fee.agency.agencyName || fee.agency.name || "Unknown agency",
+    route: `${fee.booking.trip.route.origin} - ${fee.booking.trip.route.destination}`,
+    amount: fee.grossAmount,
+    commissionRate: fee.rate,
+    commissionAmount: fee.feeAmount,
+    netAmount: fee.netAmount
+  }));
 
-    return {
-      id: payment.id,
-      paidAt: payment.createdAt,
-      bookingRef: payment.booking.bookingRef,
-      passengerName: payment.booking.passengerName,
-      agencyName: agency?.agencyName || agency?.name || "Unknown agency",
-      route: `${payment.booking.trip.route.origin} - ${payment.booking.trip.route.destination}`,
-      amount: payment.amount,
-      commissionRate: rate,
-      commissionAmount,
-      netAmount: payment.amount - commissionAmount
-    };
-  });
-
-  return res.json({
+  return {
     overview,
     agencies: agencySummaries,
     recentTickets
+  };
+};
+
+router.get("/commissions", async (_req, res) => {
+  const data = await getCommissionData();
+  return res.json(data);
+});
+
+router.get("/service-charges", async (_req, res) => {
+  const data = await getCommissionData();
+  return res.json({
+    overview: {
+      totalAgencies: data.overview.totalAgencies,
+      configuredAgencies: data.overview.configuredAgencies
+    },
+    agencies: data.agencies
+  });
+});
+
+router.get("/gained-fees", async (_req, res) => {
+  const data = await getCommissionData();
+  return res.json({
+    overview: data.overview,
+    agencies: data.agencies,
+    recentTickets: data.recentTickets
   });
 });
 
@@ -438,12 +689,22 @@ router.patch("/agencies/:agencyId/commission-rate", async (req, res) => {
     return res.status(404).json({ message: "Agency not found." });
   }
 
-  const updated = await prisma.agency.update({
-    where: { id: agency.id },
-    data: {
-      commissionRate: parsed.data.commissionRate,
-      updatedBy: req.auth?.userId || null
-    }
+  const updated = await prisma.$transaction(async (tx) => {
+    return tx.serviceChargeConfig.upsert({
+      where: { agencyId: agency.id },
+      update: {
+        rate: parsed.data.commissionRate,
+        isActive: true,
+        updatedBy: req.auth?.userId || null
+      },
+      create: {
+        agencyId: agency.id,
+        rate: parsed.data.commissionRate,
+        isActive: true,
+        createdBy: req.auth?.userId || null,
+        updatedBy: req.auth?.userId || null
+      }
+    });
   });
 
   return res.json(updated);
@@ -492,15 +753,17 @@ router.post("/users", async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 10);
 
   const created = await prisma.$transaction(async (tx) => {
-    const agency = await tx.agency.findUnique({ where: { id: agencyId } });
-    if (!agency) {
-      throw new Error("AGENCY_NOT_FOUND");
+    const needsAgency = roleRequiresAgency(role);
+    const agency = needsAgency && agencyId
+      ? await tx.agency.findUnique({ where: { id: agencyId } })
+      : null;
+
+    if (needsAgency && !agency) {
+      throw new Error("AGENCY_REQUIRED");
     }
 
-    if (role === "AGENCY") {
-      if (agency.ownerId) {
-        throw new Error("AGENCY_OWNER_EXISTS");
-      }
+    if (role === "AGENCY" && agency?.ownerId) {
+      throw new Error("AGENCY_OWNER_EXISTS");
     }
 
     const user = await tx.user.create({
@@ -510,13 +773,13 @@ router.post("/users", async (req, res) => {
         email,
         passwordHash,
         role,
-        agencyId,
+        agencyId: needsAgency ? agencyId : null,
         referralCode: await generateUniqueReferralCode(tx),
         createdBy: req.auth?.userId || null
       }
     });
 
-    if (role === "AGENCY") {
+    if (role === "AGENCY" && agencyId) {
       await tx.agency.update({
         where: { id: agencyId },
         data: { ownerId: user.id, updatedBy: req.auth?.userId || null }
@@ -528,7 +791,7 @@ router.post("/users", async (req, res) => {
       include: { agency: true }
     });
   }).catch((error: Error) => {
-    if (error.message === "AGENCY_NOT_FOUND") {
+    if (error.message === "AGENCY_REQUIRED") {
       return null;
     }
     if (error.message === "AGENCY_OWNER_EXISTS") {
@@ -538,7 +801,7 @@ router.post("/users", async (req, res) => {
   });
 
   if (created === null) {
-    return res.status(404).json({ message: "Selected agency was not found." });
+    return res.status(400).json({ message: "Agency is required for agency and staff users." });
   }
   if (created === "owner-exists") {
     return res.status(409).json({ message: "This agency already has an admin user." });
@@ -561,8 +824,8 @@ router.patch("/users/:userId", async (req, res) => {
     return res.status(404).json({ message: "User not found." });
   }
 
-  const nextAgencyId = parsed.data.agencyId ?? user.agencyId;
   const nextRole = parsed.data.role ?? user.role;
+  const nextAgencyId = roleRequiresAgency(nextRole) ? (parsed.data.agencyId ?? user.agencyId ?? null) : null;
   const nextEmail =
     parsed.data.email === undefined ? user.email : parsed.data.email?.trim() ? parsed.data.email.trim() : null;
 
@@ -581,14 +844,21 @@ router.patch("/users/:userId", async (req, res) => {
     }
   }
 
-  const agency = await prisma.agency.findFirst({
-    where: { id: nextAgencyId, deletedAt: null }
-  });
-  if (!agency) {
-    return res.status(404).json({ message: "Selected agency was not found." });
+  let agency = null;
+  if (roleRequiresAgency(nextRole)) {
+    if (!nextAgencyId) {
+      return res.status(400).json({ message: "Agency is required for agency and staff users." });
+    }
+
+    agency = await prisma.agency.findFirst({
+      where: { id: nextAgencyId, deletedAt: null }
+    });
+    if (!agency) {
+      return res.status(404).json({ message: "Selected agency was not found." });
+    }
   }
 
-  if (nextRole === "AGENCY" && agency.ownerId && agency.ownerId !== user.id) {
+  if (nextRole === "AGENCY" && agency?.ownerId && agency.ownerId !== user.id) {
       return res.status(409).json({ message: "This agency already has an admin user." });
   }
 
@@ -618,7 +888,7 @@ router.patch("/users/:userId", async (req, res) => {
       include: { agency: true }
     });
 
-    if (nextRole === "AGENCY") {
+    if (nextRole === "AGENCY" && nextAgencyId) {
       await tx.agency.update({
         where: { id: nextAgencyId },
         data: { ownerId: result.id, updatedBy: req.auth?.userId || null }
@@ -740,10 +1010,21 @@ router.post("/agencies", async (req, res) => {
       bankName,
       bankAccount,
       momoNumber,
-      commissionRate: typeof commissionRate === "number" ? commissionRate : null,
+      commissionRate: null,
       status,
       createdBy: req.auth?.userId || null,
-      updatedBy: req.auth?.userId || null
+      updatedBy: req.auth?.userId || null,
+      serviceChargeConfig:
+        typeof commissionRate === "number"
+          ? {
+              create: {
+                rate: commissionRate,
+                isActive: true,
+                createdBy: req.auth?.userId || null,
+                updatedBy: req.auth?.userId || null
+              }
+            }
+          : undefined
     },
     include: { owner: true }
   });
@@ -1011,5 +1292,8 @@ router.get("/monitoring", async (_req, res) => {
 });
 
 export default router;
+
+
+
 
 

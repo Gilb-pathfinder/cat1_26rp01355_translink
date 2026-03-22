@@ -152,14 +152,27 @@ router.get("/routes", async (req, res) => {
 
   const dayStart = date ? dayjs(String(date)).startOf("day").toDate() : undefined;
   const dayEnd = date ? dayjs(String(date)).endOf("day").toDate() : undefined;
+  const originValue = origin ? String(origin).trim() : "";
+  const destinationValue = destination ? String(destination).trim() : "";
+
+  const routeFilter = originValue && destinationValue
+    ? {
+        OR: [
+          { origin: originValue, destination: destinationValue },
+          { origin: destinationValue, destination: originValue }
+        ]
+      }
+    : {
+        origin: originValue || undefined,
+        destination: destinationValue || undefined
+      };
 
   const trips = await prisma.trip.findMany({
     where: {
       status: { notIn: ["CANCELLED", "COMPLETED"] },
       route: {
         status: "ACTIVE",
-        origin: origin ? String(origin) : undefined,
-        destination: destination ? String(destination) : undefined
+        ...routeFilter
       },
       departureAt: dayStart && dayEnd ? { gte: dayjs(dayStart).isAfter(dayjs()) ? dayStart : dayjs().toDate(), lte: dayEnd } : { gte: dayjs().toDate() }
     },
@@ -269,13 +282,22 @@ router.get("/route-options", async (_req, res) => {
     orderBy: [{ origin: "asc" }, { destination: "asc" }]
   });
 
-  return res.json(
-    routes.map((route) => ({
-      origin: route.origin,
-      destination: route.destination,
-      company: route.agency.agencyName || route.agency.name
-    }))
-  );
+  const routeOptions = new Map<string, { origin: string; destination: string; company: string }>();
+
+  for (const route of routes) {
+    const company = route.agency.agencyName || route.agency.name;
+    for (const pair of [
+      { origin: route.origin, destination: route.destination },
+      { origin: route.destination, destination: route.origin }
+    ]) {
+      const key = `${company.toLowerCase()}__${pair.origin.toLowerCase()}__${pair.destination.toLowerCase()}`;
+      if (!routeOptions.has(key)) {
+        routeOptions.set(key, { ...pair, company });
+      }
+    }
+  }
+
+  return res.json(Array.from(routeOptions.values()));
 });
 
 router.get("/landing", async (_req, res) => {
@@ -360,4 +382,5 @@ router.get("/landing", async (_req, res) => {
 });
 
 export default router;
+
 

@@ -1,4 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronsLeft, ChevronRight, ChevronsRight } from "lucide-react";
+import {
+  type ColumnDef,
+  type PaginationState,
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  useReactTable
+} from "@tanstack/react-table";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/services/api";
@@ -41,7 +50,7 @@ const initialForm: UserForm = {
   phone: "",
   email: "",
   password: "",
-  role: "AGENCY",
+  role: "PASSENGER",
   agencyId: "",
   isActive: true
 };
@@ -108,18 +117,19 @@ export default function AdminUsersPage() {
   const [selectedPreset, setSelectedPreset] = useState<DatePreset>("This month");
   const [fromDate, setFromDate] = useState(defaultRange.from);
   const [toDate, setToDate] = useState(defaultRange.to);
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 5 });
 
   const isEditing = Boolean(editingUserId);
-  const activeFrom = fromDate ? startOfDay(fromDate) : null;
-  const activeTo = toDate ? endOfDay(toDate) : null;
 
   const filteredUsers = useMemo(() => {
-    if (!activeFrom || !activeTo) return users;
+    if (!fromDate || !toDate) return users;
+    const activeFrom = startOfDay(fromDate);
+    const activeTo = endOfDay(toDate);
     return users.filter((user) => {
       const createdAt = new Date(user.createdAt);
       return createdAt >= activeFrom && createdAt <= activeTo;
     });
-  }, [activeFrom, activeTo, users]);
+  }, [fromDate, toDate, users]);
 
   const resetFormState = () => {
     setForm(initialForm);
@@ -135,7 +145,7 @@ export default function AdminUsersPage() {
         api.get<UserRow[]>("/admin/users"),
         api.get<Agency[]>("/admin/agencies")
       ]);
-      setUsers(usersRes.data);
+      setUsers(usersRes.data.filter((user) => user.role !== "PASSENGER"));
       setAgencies(agenciesRes.data);
     } catch (err: any) {
       setError(err?.response?.data?.message || "Failed to load users data.");
@@ -157,6 +167,10 @@ export default function AdminUsersPage() {
     return () => window.clearTimeout(timeout);
   }, [error, success]);
 
+  useEffect(() => {
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+  }, [selectedPreset, fromDate, toDate, users.length]);
+
   const openCreateForm = () => {
     setError("");
     setSuccess("");
@@ -176,6 +190,7 @@ export default function AdminUsersPage() {
   const agencyOptions = form.role === "AGENCY"
     ? agencies.filter((agency) => !agency.ownerId || agency.id === form.agencyId)
     : agencies;
+  const roleNeedsAgency = form.role === "AGENCY" || form.role === "STAFF";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,7 +204,7 @@ export default function AdminUsersPage() {
         email: form.email.trim() ? form.email.trim() : null,
         ...(form.password.trim() ? { password: form.password } : {}),
         role: form.role,
-        agencyId: form.agencyId,
+        ...(form.agencyId ? { agencyId: form.agencyId } : {}),
         isActive: form.isActive
       };
 
@@ -229,6 +244,71 @@ export default function AdminUsersPage() {
       setIsDeleting(false);
     }
   };
+
+  const columns = useMemo<ColumnDef<UserRow>[]>(() => [
+    {
+      header: "Name",
+      accessorKey: "fullName",
+      cell: ({ row }) => (
+        <div>
+          <p className="font-semibold text-slate-900">{row.original.fullName}</p>
+          <p className="mt-1 text-xs text-slate-500">{row.original.email || "-"}</p>
+        </div>
+      )
+    },
+    {
+      header: "Phone",
+      accessorKey: "phone",
+      cell: ({ row }) => <span className="font-medium text-slate-800">{row.original.phone}</span>
+    },
+    {
+      header: "Role",
+      accessorKey: "role",
+      cell: ({ row }) => (
+        <span className="inline-flex min-w-[92px] justify-center rounded-md border border-[#d7e3db] bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+          {row.original.role}
+        </span>
+      )
+    },
+    {
+      header: "Agency",
+      id: "agency",
+      cell: ({ row }) => row.original.agency?.agencyName || row.original.agency?.name || "-"
+    },
+    {
+      header: "Status",
+      id: "status",
+      cell: ({ row }) => (
+        <span className={`inline-flex min-w-[82px] justify-center rounded-md px-2.5 py-1 text-xs font-semibold ${row.original.isActive === false ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
+          {row.original.isActive === false ? "INACTIVE" : "ACTIVE"}
+        </span>
+      )
+    },
+    {
+      header: "Created",
+      accessorKey: "createdAt",
+      cell: ({ row }) => <span className="text-xs font-medium text-slate-600">{new Date(row.original.createdAt).toLocaleDateString()}</span>
+    },
+    {
+      header: "Actions",
+      id: "actions",
+      cell: ({ row }) => (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" className="rounded-md px-3 py-1.5 text-xs" onClick={() => openEditForm(row.original)}>Edit</Button>
+          <Button type="button" variant="outline" className="rounded-md border-red-200 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50" onClick={() => setConfirmUser(row.original)}>Delete</Button>
+        </div>
+      )
+    }
+  ], []);
+
+  const table = useReactTable({
+    data: filteredUsers,
+    columns,
+    state: { pagination },
+    onPaginationChange: setPagination,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel()
+  });
 
   return (
     <div className="space-y-5">
@@ -290,96 +370,121 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      <Card>
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold">Registered Users</h3>
-          <span className="text-sm text-[var(--muted)]">{filteredUsers.length} total</span>
-        </div>
+      <Card className="overflow-hidden p-0">
         {isLoading ? (
-          <p className="mt-3 text-sm text-[var(--muted)]">Loading users...</p>
+          <p className="px-4 py-4 text-sm text-[var(--muted)] sm:px-5">Loading users...</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-wide text-[var(--muted)]">
-                <tr>
-                  <th className="px-2 py-2">Name</th>
-                  <th className="px-2 py-2">Phone</th>
-                  <th className="px-2 py-2">Role</th>
-                  <th className="px-2 py-2">Agency</th>
-                  <th className="px-2 py-2">Status</th>
-                  <th className="px-2 py-2">Created</th>
-                  <th className="px-2 py-2">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((user) => (
-                  <tr key={user.id} className="border-t border-[#ecf3ef]">
-                    <td className="px-2 py-2">
-                      <p className="font-semibold text-slate-800">{user.fullName}</p>
-                      <p className="text-xs text-[var(--muted)]">{user.email || "-"}</p>
-                    </td>
-                    <td className="px-2 py-2">{user.phone}</td>
-                    <td className="px-2 py-2"><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{user.role}</span></td>
-                    <td className="px-2 py-2">{user.agency?.agencyName || user.agency?.name || "-"}</td>
-                    <td className="px-2 py-2">
-                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${user.isActive === false ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
-                        {user.isActive === false ? "INACTIVE" : "ACTIVE"}
-                      </span>
-                    </td>
-                    <td className="px-2 py-2 text-xs text-[var(--muted)]">{new Date(user.createdAt).toLocaleDateString()}</td>
-                    <td className="px-2 py-2">
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" className="px-3 py-1.5 text-xs" onClick={() => openEditForm(user)}>Edit</Button>
-                        <Button type="button" variant="outline" className="border-red-200 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50" onClick={() => setConfirmUser(user)}>Delete</Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {filteredUsers.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-2 py-4 text-center text-[var(--muted)]">No users found for this date range.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="overflow-auto bg-white">
+              <table className="min-w-full border-collapse text-left text-sm text-slate-800">
+                <thead className="bg-[#eef6f1] text-[11px] font-bold uppercase tracking-[0.18em] text-slate-600">
+                  {table.getHeaderGroups().map((headerGroup) => (
+                    <tr key={headerGroup.id}>
+                      {headerGroup.headers.map((header) => (
+                        <th key={header.id} className="border border-[#d7e3db] px-3 py-3">
+                          {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                        </th>
+                      ))}
+                    </tr>
+                  ))}
+                </thead>
+                <tbody>
+                  {table.getRowModel().rows.map((row, index) => (
+                    <tr key={row.id} className={index % 2 === 0 ? "bg-white" : "bg-[#fbfdfb]"}>
+                      {row.getVisibleCells().map((cell) => (
+                        <td key={cell.id} className="border border-[#dfe9e3] px-3 py-2.5 align-top">
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                  {table.getRowModel().rows.length === 0 && (
+                    <tr>
+                      <td colSpan={columns.length} className="border border-[#dfe9e3] px-3 py-6 text-center text-sm text-slate-500">
+                        No users found for this date range.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-col gap-3 border-t border-[#d7e3db] bg-[#f9fcfa] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <p className="text-sm text-slate-500">
+                Showing {table.getRowModel().rows.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1}
+                {" "}to{" "}
+                {Math.min((pagination.pageIndex + 1) * pagination.pageSize, filteredUsers.length)} of {filteredUsers.length}
+              </p>
+              <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
+                <div className="flex items-center gap-2">
+                  <span>Rows per page</span>
+                  <select
+                    value={table.getState().pagination.pageSize}
+                    onChange={(e) => table.setPageSize(Number(e.target.value))}
+                    className="h-9 rounded-md border border-[#d7e3db] bg-white px-3 text-sm text-slate-700 outline-none"
+                  >
+                    {[5, 10, 15, 20, 50, 100, 150, 200, 300, 400, 500].map((size) => (
+                      <option key={size} value={size}>{size}</option>
+                    ))}
+                  </select>
+                </div>
+                <span className="min-w-[92px] text-center font-medium text-slate-600">
+                  Page {table.getPageCount() === 0 ? 0 : table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#d7e3db] bg-white text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
+                    <ChevronsLeft className="h-4 w-4" />
+                  </button>
+                  <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#d7e3db] bg-white text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#d7e3db] bg-white text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#d7e3db] bg-white text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45" onClick={() => table.setPageIndex(Math.max(table.getPageCount() - 1, 0))} disabled={!table.getCanNextPage()}>
+                    <ChevronsRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
         )}
       </Card>
 
       {showForm && (
         <div className="fixed inset-0 z-40">
           <div className="absolute inset-0 bg-transparent" onClick={resetFormState} />
-          <div className="absolute right-0 top-20 h-[calc(100%-5rem)] w-full max-w-xl overflow-y-auto rounded-l-2xl border border-[var(--border)] bg-[var(--card)] shadow-xl sm:right-4 sm:top-24 sm:h-[calc(100%-6.5rem)]" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute right-0 top-20 h-[calc(100%-5rem)] w-full max-w-xl overflow-y-auto rounded-l-2xl border border-[var(--border)] bg-[var(--card)] shadow-xl transition-transform duration-300 translate-x-0 sm:right-4 sm:top-24 sm:h-[calc(100%-6.5rem)]" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 sm:p-5">
               <Card className="p-4 sm:p-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold sm:text-lg">{isEditing ? "Edit User" : "Create User"}</h3>
                   <Button type="button" variant="outline" className="px-3 py-1.5 text-xs sm:text-sm" onClick={resetFormState}>Close</Button>
                 </div>
-
-                <form className="mt-3 grid gap-2" onSubmit={handleSubmit}>
-                  <input className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-sm" placeholder="Full Name" value={form.fullName} onChange={(e) => setForm((prev) => ({ ...prev, fullName: e.target.value }))} required />
-                  <input className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-sm" placeholder="Phone" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))} required />
-                  <input className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-sm" type="email" placeholder="Email (optional)" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} />
-                  <input className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-sm" type="password" placeholder={isEditing ? "Leave blank to keep current password" : "Password"} value={form.password} onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))} minLength={6} required={!isEditing} />
-                  <select className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-sm" value={form.role} onChange={(e) => setForm((prev) => ({ ...prev, role: e.target.value as UserRole, agencyId: "" }))}>
+                <form className="mt-3 grid gap-1.5 sm:gap-2" onSubmit={handleSubmit}>
+                  <input className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-xs sm:text-sm" placeholder="Full Name" value={form.fullName} onChange={(e) => setForm((prev) => ({ ...prev, fullName: e.target.value }))} required />
+                  <input className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-xs sm:text-sm" placeholder="Phone" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))} required />
+                  <input className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-xs sm:text-sm" type="email" placeholder="Email (optional)" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} />
+                  <input className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-xs sm:text-sm" type="password" placeholder={isEditing ? "Leave blank to keep current password" : "Password"} value={form.password} onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))} minLength={6} required={!isEditing} />
+                  <select className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-xs sm:text-sm" value={form.role} onChange={(e) => setForm((prev) => ({ ...prev, role: e.target.value as UserRole, agencyId: "" }))}>
                     <option value="AGENCY">AGENCY</option>
                     <option value="PASSENGER">PASSENGER</option>
                     <option value="STAFF">STAFF</option>
                     <option value="ADMIN">ADMIN</option>
                   </select>
-                  <select className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-sm" value={form.agencyId} onChange={(e) => setForm((prev) => ({ ...prev, agencyId: e.target.value }))} required>
+                  <select className="w-full rounded-md border border-[#d7e3db] bg-white px-2.5 py-2 text-xs sm:text-sm" value={form.agencyId} onChange={(e) => setForm((prev) => ({ ...prev, agencyId: e.target.value }))} required={roleNeedsAgency}>
                     <option value="">Select Agency</option>
                     {agencyOptions.map((agency) => (
                       <option key={agency.id} value={agency.id}>{agency.agencyName || agency.name}</option>
                     ))}
                   </select>
+                  {!roleNeedsAgency && <p className="text-xs text-slate-500">Agency is optional for passenger and admin users.</p>}
                   {form.role === "AGENCY" && agencyOptions.length === 0 && <p className="text-xs text-amber-700">No agency without admin found. Create a new agency first or reassign an existing one.</p>}
-                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <label className="flex items-center gap-2 pt-1 text-xs text-slate-700 sm:text-sm">
                     <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((prev) => ({ ...prev, isActive: e.target.checked }))} />
                     Active user
                   </label>
-                  <Button type="submit" disabled={isSubmitting || !form.agencyId || (form.role === "AGENCY" && agencyOptions.length === 0)}>
+                  <Button type="submit" disabled={isSubmitting || (roleNeedsAgency && !form.agencyId) || (form.role === "AGENCY" && agencyOptions.length === 0)} className="mt-1 px-3 py-2 text-xs sm:text-sm">
                     {isSubmitting ? (isEditing ? "Saving..." : "Creating...") : isEditing ? "Save Changes" : "Create User"}
                   </Button>
                 </form>
@@ -410,5 +515,3 @@ export default function AdminUsersPage() {
     </div>
   );
 }
-
-

@@ -5,6 +5,7 @@ export type AdminNotification = {
   type: "Action Required" | "Warning" | "Info" | "Update";
   createdAt: string;
   time: string;
+  isRead: boolean;
 };
 
 export type AdminNotificationsStats = {
