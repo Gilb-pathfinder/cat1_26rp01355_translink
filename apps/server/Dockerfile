@@ -12,11 +12,7 @@ FROM node:20-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production
-ENV SEED_ADMIN_ON_DEPLOY=true
-ENV SEED_ADMIN_PHONE=0799393729
-ENV SEED_ADMIN_PASSWORD=1234567890
-ENV SEED_ADMIN_FULL_NAME="System Admin"
-ENV SEED_ADMIN_EMAIL=admin@translink.rw
+ENV PORT=4000
 
 COPY --from=build /app/package*.json ./
 COPY --from=build /app/node_modules ./node_modules
@@ -24,7 +20,9 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/start.sh ./start.sh
 
-RUN chmod +x ./start.sh
+RUN chmod +x ./start.sh && addgroup -S app && adduser -S app -G app \
+    && chown -R app:app /app
+USER app
 
 EXPOSE 4000
 CMD ["./start.sh"]

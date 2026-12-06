@@ -161,8 +161,6 @@ const normalizeAgencyCard = (value: unknown): AgencyCard | null => {
   };
 };
 
-const heroImages = ["/images/bg2.png", "/images/bg1.png", "/images/bdbg.png"];
-
 const normalizeAgencyCards = (value: unknown): AgencyCard[] => {
   if (!Array.isArray(value)) return [];
   return value
@@ -177,7 +175,6 @@ export default function LandingPage() {
   const passengers = 1;
   const [agencies, setAgencies] = useState<AgencyCard[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PublicPlatformSettings>(defaultPlatformSettings);
-  const [slideIndex, setSlideIndex] = useState(0);
   const [isLoadingLanding, setIsLoadingLanding] = useState(true);
   const [isLoadingAgencies, setIsLoadingAgencies] = useState(true);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
@@ -274,16 +271,6 @@ export default function LandingPage() {
   };
 
   useEffect(() => {
-    const sliderTimer = window.setInterval(() => {
-      setSlideIndex((prev) => prev + 1);
-    }, 5000);
-
-    return () => {
-      window.clearInterval(sliderTimer);
-    };
-  }, []);
-
-  useEffect(() => {
     const loadLanding = async () => {
       setIsLoadingLanding(true);
       try {
@@ -325,18 +312,7 @@ export default function LandingPage() {
   return (
     <div className="space-y-0 pb-0">
       <section className="relative overflow-x-clip overflow-y-visible border border-[#d4dfd7] min-[380px]:min-h-[360px] lg:min-h-[320px]">
-        <div className="absolute inset-0">
-          {heroImages.map((image, index) => (
-            <div
-              key={image}
-              className="tl-hero-motion absolute inset-0 transition-opacity duration-1000"
-              style={{
-                opacity: slideIndex % heroImages.length === index ? 1 : 0,
-                backgroundImage: `linear-gradient(90deg, rgba(246,251,248,0.82) 0%, rgba(246,251,248,0.68) 34%, rgba(246,251,248,0.28) 62%, rgba(15,23,42,0.08) 100%), url('${image}')`
-              }}
-            />
-          ))}
-        </div>
+        <div className="absolute inset-0 bg-gradient-to-br from-[#f4faf6] via-[#e9f5ee] to-[#d8eee1]" />
         <div className="relative z-10 px-3 py-3.5 sm:px-4 sm:py-4 md:px-4 md:py-3.5">
           <div className="flex min-h-[280px] flex-col justify-between gap-3 sm:min-h-[310px] md:min-h-[320px] md:flex-row md:items-start">
             <div className="max-w-xl pr-0 md:pr-24">
@@ -510,29 +486,9 @@ export default function LandingPage() {
               {agencies.map((agency) => (
                 <article key={agency.id} className="rounded-lg border border-[#d4dfd7] bg-[#fbfdfc] p-3">
                   <div className="flex items-start gap-3">
-                    {agency.galleryImages?.length ? (
-                      <div className="relative h-10 w-10 overflow-hidden rounded-md border border-[#d7e3db]">
-                        <div
-                          className="flex h-full w-full transition-transform duration-700 ease-in-out"
-                          style={{ transform: `translateX(-${(slideIndex % agency.galleryImages.length) * 100}%)` }}
-                        >
-                          {agency.galleryImages.map((image, index) => (
-                            <img
-                              key={`${agency.id}-gallery-${index}`}
-                              src={image}
-                              alt={`${agency.name} ${index + 1}`}
-                              className="h-full w-full shrink-0 object-cover"
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    ) : agency.logo ? (
-                      <img src={agency.logo} alt={agency.name} className="h-10 w-10 rounded-md border border-[#d7e3db] object-cover" />
-                    ) : (
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md border border-[#d7e3db] bg-[#f4faf6] text-xs font-bold text-[var(--primary)]">
-                        {agency.name.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#d7e3db] bg-[#f4faf6] text-xs font-bold text-[var(--primary)]">
+                      {agency.name.slice(0, 2).toUpperCase()}
+                    </div>
                     <div className="min-w-0">
                       <p className="truncate text-base font-bold text-slate-900 sm:text-lg">{agency.name}</p>
                       <p className="text-sm text-[var(--muted)]">{agency.city || "Kigali"}</p>

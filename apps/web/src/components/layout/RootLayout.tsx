@@ -107,7 +107,6 @@ export const RootLayout = () => {
   useEffect(() => {
     document.title = platformSettings.platformName;
 
-    const iconHref = platformSettings.logoUrl || "/images/logoo2.png";
     let iconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
 
     if (!iconLink) {
@@ -116,7 +115,7 @@ export const RootLayout = () => {
       document.head.appendChild(iconLink);
     }
 
-    iconLink.href = iconHref;
+    if (platformSettings.logoUrl) iconLink.href = platformSettings.logoUrl;
   }, [platformSettings.logoUrl, platformSettings.platformName]);
 
   return (
@@ -133,7 +132,6 @@ export const RootLayout = () => {
             {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           <Link to="/" className="flex min-w-0 items-center gap-2">
-            <img src={platformSettings.logoUrl || "/images/logoo2.png"} alt="TransLink logo" className="h-10 w-auto sm:h-10 lg:h-12" />
             <span className="truncate text-base font-extrabold text-[var(--primary)] sm:text-lg lg:text-xl">{platformSettings.platformName}</span>
           </Link>
           <nav className="hidden gap-6 md:flex">

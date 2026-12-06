@@ -370,11 +370,7 @@ export const DashboardLayout = () => {
               <div>
                 <Link to="/" onClick={() => setMobileNavOpen(false)}>
                   <div className="flex items-center gap-2">
-                    <img
-                      src="/images/logoo2.png"
-                      alt="TransLink logo"
-                      className={isAgency ? "h-16 w-auto" : "h-20 w-auto"}
-                    />
+                    <span className="text-lg font-extrabold text-[var(--primary)]">TransLink Rwanda</span>
                   </div>
                 </Link>
               </div>
@@ -435,11 +431,7 @@ export const DashboardLayout = () => {
         <div className={isAgency ? "mb-2" : "mb-2"}>
           <Link to="/">
             <div className="flex items-center gap-2">
-                <img
-                  src="/images/logoo2.png"
-                  alt="TransLink logo"
-                  className={isAgency ? "h-16 w-auto" : "h-20 w-auto"}
-                />
+                <span className="text-lg font-extrabold text-[var(--primary)]">TransLink Rwanda</span>
             </div>
           </Link>
         </div>

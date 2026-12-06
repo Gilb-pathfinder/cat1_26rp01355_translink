@@ -40,8 +40,13 @@ const defaultPlatformSettings = {
   assistantPlaceholder: "Ask about routes, seats, or payment"
 };
 
-router.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "translink-server", timestamp: new Date().toISOString() });
+router.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return res.json({ status: "ok", database: "connected" });
+  } catch {
+    return res.status(503).json({ status: "error", database: "disconnected" });
+  }
 });
 
 router.get("/platform-settings", async (_req, res) => {

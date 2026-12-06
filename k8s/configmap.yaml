@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: translink-config
+  namespace: translink
+data:
+  POSTGRES_DB: translink_rwanda
+  POSTGRES_USER: translink
+  NODE_ENV: production
+  PORT: "4000"
+  CORS_ORIGIN: http://localhost:30080
+  SEED_ADMIN_ON_DEPLOY: "false"
+  SEED_ADMIN_FULL_NAME: System Admin
